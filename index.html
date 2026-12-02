@@ -1,0 +1,1006 @@
+<title>P2P с нуля</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+  /* Layout: узкая колонка курса под липкой шапкой; список модулей — строки с номером и статусом, урок — одна карточка с постраничной навигацией. */
+  :root {
+    --bg: #f5f8f6;
+    --surface: #ffffff;
+    --fg: #14201d;
+    --muted: #5a6a65;
+    --line: #dbe4e0;
+    --accent: #0c7a65;
+    --accent-fg: #ffffff;
+    --accent-soft: #e1f1ec;
+    --good: #1c7a3a;
+    --bad: #b3372b;
+    --warn: #9a5a06;
+    --code-bg: #ecf2ef;
+    --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+    --radius: 10px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0e1614; --surface: #15201d; --fg: #e5eeeb; --muted: #9bb0a9; --line: #263631;
+      --accent: #3cc4a6; --accent-fg: #05201a; --accent-soft: #163229;
+      --good: #5fd08a; --bad: #ff8a7a; --warn: #e8b25a; --code-bg: #1c2b27;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0e1614; --surface: #15201d; --fg: #e5eeeb; --muted: #9bb0a9; --line: #263631;
+    --accent: #3cc4a6; --accent-fg: #05201a; --accent-soft: #163229;
+    --good: #5fd08a; --bad: #ff8a7a; --warn: #e8b25a; --code-bg: #1c2b27;
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-body);
+    font-size: 16px;
+    line-height: 1.6;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 0 48px;
+  }
+  body::before {
+    content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px);
+    z-index: 10; background: var(--bg);
+  }
+  .wrap { max-width: 760px; margin: 0 auto; }
+
+  header.top {
+    position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
+    background: var(--bg); border-bottom: 1px solid var(--line);
+    padding-block: 12px;
+    margin-inline: calc(-1 * max(16px, env(safe-area-inset-left, 0px)));
+    padding-inline: max(16px, env(safe-area-inset-left, 0px));
+  }
+  .top-inner { max-width: 760px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
+  .brand { font-family: var(--font-display); font-weight: 700; font-size: 1.15rem; letter-spacing: -0.01em; text-decoration: none; color: var(--fg); }
+  .brand span { color: var(--accent); }
+  nav { display: flex; gap: 4px; flex-wrap: wrap; }
+  nav a {
+    text-decoration: none; color: var(--muted); font-size: 0.9rem; font-weight: 500;
+    padding: 6px 12px; border-radius: 999px;
+  }
+  nav a:hover { color: var(--fg); }
+  nav a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); }
+  a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  main { padding-top: 28px; display: flex; flex-direction: column; gap: 24px; }
+  h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.015em; text-wrap: balance; margin: 0; line-height: 1.2; }
+  h1 { font-size: clamp(1.6rem, 5vw, 2.2rem); }
+  h2 { font-size: 1.35rem; }
+  p { margin: 0; }
+  .lead { color: var(--muted); max-width: 62ch; }
+  .notice {
+    font-size: 0.85rem; color: var(--muted); border: 1px solid var(--line);
+    background: var(--surface); border-radius: var(--radius); padding: 10px 14px;
+  }
+
+  .progress { display: flex; flex-direction: column; gap: 8px; }
+  .progress-row { display: flex; justify-content: space-between; font-size: 0.9rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .bar { height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }
+  .bar > i { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+
+  .modules { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .module {
+    display: flex; align-items: center; gap: 14px; width: 100%; text-align: left;
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 14px 16px; color: var(--fg); font: inherit; cursor: pointer;
+  }
+  .module:hover { border-color: var(--accent); }
+  .module .num {
+    flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+    font-family: var(--font-display); font-weight: 700; font-size: 0.95rem;
+    background: var(--accent-soft); color: var(--accent); font-variant-numeric: tabular-nums;
+  }
+  .module.done .num { background: var(--accent); color: var(--accent-fg); }
+  .module .ttl { flex: 1; min-width: 0; font-weight: 500; }
+  .module .st { flex: none; font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px 20px; display: flex; flex-direction: column; gap: 14px; }
+  .crumb { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 0.9rem; color: var(--muted); }
+  .linkbtn { background: none; border: 0; color: var(--accent); font: inherit; font-weight: 500; cursor: pointer; padding: 4px 0; }
+  .linkbtn:hover { text-decoration: underline; }
+  .dots { display: flex; gap: 6px; }
+  .dots i { width: 22px; height: 4px; border-radius: 2px; background: var(--line); }
+  .dots i.on { background: var(--accent); }
+
+  .prose { display: flex; flex-direction: column; gap: 12px; max-width: 65ch; }
+  .prose b { font-weight: 600; }
+  .prose ul { margin: 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: 6px; }
+  .prose code { background: var(--code-bg); border-radius: 6px; padding: 2px 6px; font-size: 0.9em; overflow-wrap: anywhere; }
+
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; margin-top: 6px; }
+  .btn {
+    font: inherit; font-weight: 500; cursor: pointer; border-radius: 8px; padding: 10px 16px;
+    border: 1px solid var(--line); background: var(--surface); color: var(--fg);
+  }
+  .btn:hover { border-color: var(--accent); }
+  .btn.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+  .btn.primary:hover { filter: brightness(1.06); }
+  .btn[disabled] { opacity: .45; cursor: default; }
+
+  .opts { display: flex; flex-direction: column; gap: 8px; }
+  .opt {
+    text-align: left; font: inherit; cursor: pointer; padding: 12px 14px; border-radius: 8px;
+    border: 1px solid var(--line); background: var(--surface); color: var(--fg);
+  }
+  .opt:hover:not([disabled]) { border-color: var(--accent); }
+  .opt[disabled] { cursor: default; }
+  .opt.right { border-color: var(--good); background: color-mix(in srgb, var(--good) 14%, var(--surface)); }
+  .opt.wrong { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 14%, var(--surface)); }
+  .verdict { font-weight: 600; }
+  .verdict.good { color: var(--good); }
+  .verdict.bad { color: var(--bad); }
+  .score { font-family: var(--font-display); font-size: 2.4rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  .search {
+    width: 100%; font: inherit; padding: 11px 14px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--surface); color: var(--fg);
+  }
+  dl.gloss { margin: 0; display: flex; flex-direction: column; }
+  dl.gloss div { padding: 12px 0; border-top: 1px solid var(--line); }
+  dl.gloss dt { font-weight: 600; }
+  dl.gloss dd { margin: 2px 0 0; color: var(--muted); }
+
+  .calc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .field label { font-size: 0.85rem; color: var(--muted); }
+  .field input {
+    font: inherit; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--fg); width: 100%; font-variant-numeric: tabular-nums;
+  }
+  .result { display: flex; flex-direction: column; gap: 4px; padding: 16px; border-radius: 8px; background: var(--accent-soft); }
+  .result .big { font-family: var(--font-display); font-weight: 700; font-size: 2rem; font-variant-numeric: tabular-nums; }
+  .result .big.neg { color: var(--bad); }
+  .result small { color: var(--muted); }
+  .formula { font-size: 0.85rem; color: var(--muted); }
+
+  .tasks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .task { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); cursor: pointer; }
+  .task input { margin-top: 5px; width: 18px; height: 18px; flex: none; accent-color: var(--accent); }
+  .task span { min-width: 0; }
+  .task.done span { color: var(--muted); text-decoration: line-through; }
+  .tag { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); }
+  .note { font-size: 0.85rem; color: var(--muted); }
+
+  .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .field select, .field textarea {
+    font: inherit; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--fg); width: 100%;
+  }
+  .field.wide { grid-column: 1 / -1; }
+  .entries { display: flex; flex-direction: column; gap: 8px; }
+  .entry { display: flex; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+  .entry .meta { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .entry .meta b { font-weight: 600; }
+  .entry .meta small { color: var(--muted); overflow-wrap: anywhere; }
+  .entry .side { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; font-variant-numeric: tabular-nums; }
+  .pos { color: var(--good); font-weight: 600; }
+  .neg { color: var(--bad); font-weight: 600; }
+  .summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .summary div { padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+  .summary small { color: var(--muted); display: block; }
+  .summary b { font-family: var(--font-display); font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+  .badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; background: var(--accent-soft); color: var(--accent); }
+  .reset { margin-top: 8px; }
+
+  @media (max-width: 520px) {
+    .form-grid { grid-template-columns: minmax(0, 1fr); }
+    .summary { grid-template-columns: minmax(0, 1fr); }
+    .calc-grid { grid-template-columns: minmax(0, 1fr); }
+    .card { padding: 18px 16px; }
+    .module .st { display: none; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .bar > i { transition: width .4s ease; }
+  }
+
+  /* ---------- Обновлённое оформление ---------- */
+  :root {
+    --bg: #f3f7f5;
+    --surface: #ffffff;
+    --shadow: 0 1px 2px rgba(20,32,29,.05), 0 6px 18px rgba(20,32,29,.05);
+    --buyer: #0c7a65; --buyer-bg: #e1f1ec;
+    --seller: #8a5a12; --seller-bg: #f8ecd6;
+    --exch: #2f5d9e; --exch-bg: #e3ecf8;
+    --okc: #1c7a3a; --ok-bg: #dff1e5;
+    --warnc: #b3372b; --warn-bg: #fbe5e1;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --shadow: none;
+      --buyer: #3cc4a6; --buyer-bg: #163229;
+      --seller: #e8b25a; --seller-bg: #33270f;
+      --exch: #8db4ee; --exch-bg: #172a45;
+      --okc: #5fd08a; --ok-bg: #143324;
+      --warnc: #ff8a7a; --warn-bg: #3a1c18;
+    }
+  }
+  :root[data-theme="dark"] {
+    --shadow: none;
+    --buyer: #3cc4a6; --buyer-bg: #163229;
+    --seller: #e8b25a; --seller-bg: #33270f;
+    --exch: #8db4ee; --exch-bg: #172a45;
+    --okc: #5fd08a; --ok-bg: #143324;
+    --warnc: #ff8a7a; --warn-bg: #3a1c18;
+  }
+
+  .brand { display: inline-flex; align-items: center; gap: 8px; }
+  .brand::before { content: ""; width: 22px; height: 22px; border-radius: 7px; background: var(--accent);
+    -webkit-mask: radial-gradient(circle at 30% 50%, #000 0 5px, transparent 5.5px), radial-gradient(circle at 70% 50%, #000 0 5px, transparent 5.5px);
+    mask: radial-gradient(circle at 30% 50%, #000 0 5px, transparent 5.5px), radial-gradient(circle at 70% 50%, #000 0 5px, transparent 5.5px); }
+  nav { overflow-x: auto; flex-wrap: nowrap; max-width: 100%; scrollbar-width: none; }
+  nav::-webkit-scrollbar { display: none; }
+  nav a { white-space: nowrap; }
+
+  .card, .module, .entry, .summary div, .rf, .cmp, .mock, .book { box-shadow: var(--shadow); }
+  .card { border-radius: 14px; }
+  .btn, .opt { min-height: 46px; }
+  .btn { border-radius: 10px; }
+  .opt { border-radius: 10px; }
+
+  .hero { display: flex; gap: 20px; align-items: center; justify-content: space-between; flex-wrap: wrap;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 22px 20px; box-shadow: var(--shadow); }
+  .hero-text { flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+  .ring { --p: 0%; flex: none; width: 92px; height: 92px; border-radius: 50%;
+    background: conic-gradient(var(--accent) var(--p), var(--line) 0);
+    display: grid; place-items: center; position: relative; }
+  .ring::before { content: ""; position: absolute; inset: 9px; border-radius: 50%; background: var(--surface); }
+  .ring div { position: relative; text-align: center; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .ring b { font-family: var(--font-display); font-size: 1.35rem; display: block; }
+  .ring small { color: var(--muted); font-size: .7rem; }
+  .big-btn { width: 100%; padding: 14px 18px; font-size: 1rem; }
+  .group-title { font-family: var(--font-display); font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 10px 0 -6px; }
+  .module { border-radius: 12px; }
+  .module .num { width: 36px; height: 36px; }
+  .module.done .num { background: var(--okc); color: var(--bg); }
+  .module .chev { flex: none; color: var(--muted); }
+  .module.next { border-color: var(--accent); }
+
+  .v-title { font-size: 1.25rem; }
+  .v-lead { color: var(--muted); max-width: 60ch; }
+  .v-foot { font-size: .9rem; color: var(--muted); max-width: 62ch; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { display: inline-block; font-size: .75rem; font-weight: 600; padding: 2px 10px; border-radius: 999px; width: fit-content; }
+  .chip.tone-buyer { background: var(--buyer-bg); color: var(--buyer); }
+  .chip.tone-seller { background: var(--seller-bg); color: var(--seller); }
+  .chip.tone-exch { background: var(--exch-bg); color: var(--exch); }
+  .chip.tone-ok { background: var(--ok-bg); color: var(--okc); }
+  .chip.tone-warn { background: var(--warn-bg); color: var(--warnc); }
+
+  .flow { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .flow-step { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 14px; position: relative; padding-bottom: 14px; }
+  .flow-step:last-child { padding-bottom: 0; }
+  .flow-step::before { content: ""; position: absolute; left: 17px; top: 36px; bottom: 0; width: 2px; background: var(--line); }
+  .flow-step:last-child::before { display: none; }
+  .flow-n { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-family: var(--font-display); font-weight: 700;
+    background: var(--buyer-bg); color: var(--buyer); position: relative; z-index: 1; }
+  .flow-step.tone-seller .flow-n { background: var(--seller-bg); color: var(--seller); }
+  .flow-step.tone-exch .flow-n { background: var(--exch-bg); color: var(--exch); }
+  .flow-step.tone-ok .flow-n { background: var(--ok-bg); color: var(--okc); }
+  .flow-step.tone-warn .flow-n { background: var(--warn-bg); color: var(--warnc); }
+  .flow-body { min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+  .flow-step.is-out .flow-body { border-style: dashed; border-color: var(--seller); }
+  .flow-body p { margin: 0; color: var(--muted); font-size: .95rem; }
+  .flow-note { color: var(--seller); font-weight: 500; }
+
+  .wal { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+  .wal-box { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; background: var(--bg); }
+  .wal-box small { color: var(--muted); }
+  .wal-box.tone-buyer { background: var(--buyer-bg); border-color: transparent; }
+  .wal-box.tone-seller { background: var(--seller-bg); border-color: transparent; }
+  .wal-box.tone-exch { background: var(--exch-bg); border-color: transparent; }
+  .wal-box.tone-ok { background: var(--ok-bg); border-color: transparent; }
+  .wal-box.dashed { border-style: dashed; opacity: .8; }
+  .wal-arrow { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: .85rem; padding-left: 18px; }
+  .wal-arrow i { width: 2px; height: 22px; background: var(--muted); position: relative; }
+  .wal-arrow i::after { content: ""; position: absolute; left: -4px; bottom: -1px; border: 5px solid transparent; border-top: 7px solid var(--muted); border-bottom: 0; }
+  .wal-from { margin: 4px 0 0; color: var(--muted); font-size: .9rem; }
+  .wal-split { display: flex; flex-direction: column; gap: 12px; border-left: 2px solid var(--muted); margin-left: 18px; padding-left: 14px; }
+  .wal-branch { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .wal-label { font-size: .85rem; color: var(--muted); }
+
+  .mock { border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 8px; background: var(--bg); }
+  .mock-row { display: flex; justify-content: space-between; gap: 12px; font-size: .92rem; }
+  .mock-row span { color: var(--muted); }
+  .mock-row b { text-align: right; font-variant-numeric: tabular-nums; }
+  .mock-timer { color: var(--warnc); }
+  .mock-btn { margin-top: 4px; text-align: center; padding: 10px; border-radius: 10px; background: var(--accent); color: var(--accent-fg); font-weight: 600; }
+
+  .dec { display: flex; flex-direction: column; gap: 10px; }
+  .dec-start, .dec-end { padding: 12px 14px; border-radius: 12px; font-weight: 600; text-align: center; }
+  .dec-start { background: var(--exch-bg); color: var(--exch); }
+  .dec-end { background: var(--ok-bg); color: var(--okc); }
+  .dec-q { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; background: var(--bg); position: relative; }
+  .dec-no { background: var(--warn-bg); color: var(--warnc); border-radius: 8px; padding: 8px 10px; font-size: .9rem; }
+  .dec-no .chip { margin-right: 6px; background: transparent; padding: 0; }
+  .dec-yes { color: var(--okc); font-weight: 600; font-size: .9rem; }
+
+  .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .rf { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; background: var(--bg); display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .rf p { margin: 0; font-size: .9rem; }
+  .rf-l { display: block; font-size: .7rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--warnc); }
+  .rf-do .rf-l { color: var(--okc); }
+
+  .stack { display: flex; height: 40px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); }
+  .stack i, .stack-leg i { display: block; }
+  .seg-base { background: var(--exch); }
+  .seg-fee { background: var(--seller); }
+  .seg-fee2 { background: var(--warnc); }
+  .seg-profit { background: var(--okc); min-width: 4px; }
+  .stack-leg { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  .stack-leg li { display: grid; grid-template-columns: 14px 1fr auto; gap: 10px; align-items: center; font-variant-numeric: tabular-nums; }
+  .stack-leg li i { width: 14px; height: 14px; border-radius: 4px; }
+
+  .book { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; font-variant-numeric: tabular-nums; }
+  .book-h, .book-r { display: flex; justify-content: space-between; padding: 7px 14px; font-size: .92rem; }
+  .book-h { background: var(--bg); color: var(--muted); font-size: .8rem; }
+  .book-r.ask { background: var(--warn-bg); color: var(--warnc); }
+  .book-r.bid { background: var(--ok-bg); color: var(--okc); }
+  .book-spread { padding: 8px 14px; text-align: center; font-size: .85rem; color: var(--muted); background: var(--bg); }
+  .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .cmp { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; background: var(--bg); }
+  .cmp p { margin: 4px 0 0; font-size: .92rem; color: var(--muted); }
+
+  .card { animation: fadein .25s ease; }
+  @keyframes fadein { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .card { animation: none; } }
+  @media (max-width: 520px) {
+    .cards, .two { grid-template-columns: minmax(0, 1fr); }
+    .hero { padding: 18px 16px; }
+  }
+</style>
+
+<header class="top">
+  <div class="top-inner">
+    <a class="brand" href="#home">P2P <span>с нуля</span></a>
+    <nav id="nav" aria-label="Разделы">
+      <a href="#home" data-nav="home">Курс</a>
+      <a href="#glossary" data-nav="glossary">Глоссарий</a>
+      <a href="#calc" data-nav="calc">Калькулятор</a>
+      <a href="#journal" data-nav="journal">Журнал</a>
+      <a href="#exam" data-nav="exam">Экзамен</a>
+    </nav>
+  </div>
+</header>
+<div class="wrap"><main id="app"></main></div>
+
+<script>
+const DATA = {"lessons": [{"title": "Что такое P2P и как на нём зарабатывают", "pages": ["<b>Что такое P2P<\/b>\n\nP2P (peer-to-peer) — это покупка и продажа криптовалюты <b>напрямую между людьми<\/b>. Вы не меняете валюту у обменника, а заключаете сделку с другим пользователем биржи.\n\nБиржа здесь — <b>гарант<\/b>: когда продавец принимает ордер, его криптовалюта <b>замораживается (эскроу)<\/b> на платформе. Она уйдёт покупателю только после того, как продавец подтвердит, что деньги пришли.\n\nВажно: фиатные деньги идут <b>напрямую между банковскими счетами людей<\/b>, биржа их не видит и не контролирует. Именно поэтому основные риски P2P — на стороне оплаты.", {"v": "escrow"}, "<b>Участники сделки<\/b>\n\n• <b>Мейкер<\/b> — тот, кто создал объявление («продаю USDT по 95 ₽, лимит 5 000–50 000 ₽»).\n• <b>Тейкер<\/b> — тот, кто откликнулся на объявление и открыл ордер.\n\nОдно и то же лицо может быть и мейкером, и тейкером в разных сделках.\n\n<b>Что чаще всего торгуют:<\/b> USDT (стейблкоин, привязанный к доллару), иногда USDC, BTC, ETH. USDT любят, потому что его цена почти не прыгает — удобно «пересидеть» сделку.", "<b>Как люди зарабатывают на P2P<\/b>\n\n1) <b>Спред<\/b> — разница между ценой покупки и продажи.\n2) <b>Связки (арбитраж)<\/b> — купить USDT выгодно по одному платёжному методу или на одной бирже и продать дороже по другому.\n3) <b>Мейкер-объявления<\/b> — постоянно держать выгодные объявления и зарабатывать на потоке сделок.\n4) <b>Комбинации с биржевой торговлей<\/b> (спот).\n\n⚠️ <b>Честно:<\/b> доход не гарантирован. Спреды сжимаются, есть комиссии, лимиты, блокировки банков и мошенники. Это не «пассивный доход», а работа с вниманием и дисциплиной. Начинайте с минимальных сумм."], "quiz": [["Что происходит с криптой продавца, когда открывается P2P-ордер?", ["Остаётся у продавца", "Замораживается биржей (эскроу)", "Сразу уходит покупателю", "Сжигается"], 1, "Биржа блокирует крипту продавца, пока он не подтвердит получение денег."], ["Кто такой мейкер?", ["Тот, кто откликается на объявление", "Тот, кто создаёт объявление", "Сотрудник биржи", "Арбитр спора"], 1, "Мейкер создаёт объявление, тейкер откликается."], ["Через кого идут фиатные деньги в P2P?", ["Через биржу", "Напрямую между людьми по банковским реквизитам", "Через блокчейн", "Через арбитра"], 1, "Биржа деньги не принимает — поэтому проверять поступление нужно самому."], ["Зачем нужен эскроу в P2P?", ["Чтобы биржа получала комиссию", "Чтобы крипта продавца была заблокирована до подтверждения оплаты", "Чтобы деньги проходили через биржу", "Чтобы скрыть личность участников"], 1, "Эскроу защищает покупателя: крипта заморожена, пока продавец не подтвердит получение денег."], ["Почему USDT популярен в P2P?", ["Он всегда растёт", "Его цена привязана к доллару и мало меняется", "Он не требует верификации", "Он дешевле всех"], 1, "Стабильный курс позволяет завершить сделку без риска резкого изменения цены."]], "practice": ["Своими словами запишите, что такое эскроу и почему биржа не видит ваши банковские деньги.", "Откройте раздел P2P на любой бирже и просто посмотрите объявления на покупку и продажу USDT. Ничего не нажимайте.", "Найдите в объявлениях разницу между лучшей ценой покупки и продажи и запишите её в процентах."], "group": "Основы"}, {"title": "Безопасность: подготовка до регистрации", "pages": ["<b>Сначала безопасность, потом деньги<\/b>\n\nБольшинство потерь у новичков — не из-за рынка, а из-за взломов и фишинга. Подготовьте:\n\n• <b>Отдельную почту<\/b> только для бирж, с длинным уникальным паролем.\n• <b>Менеджер паролей<\/b> (Bitwarden, KeePass и т. п.) — не использовать один пароль везде.\n• <b>2FA через приложение<\/b> (Google Authenticator, Authy, Aegis) — а не через SMS: SIM-карту можно перехватить.\n• Резервные коды 2FA — запишите и храните офлайн.", {"v": "security"}, "<b>Антифишинг<\/b>\n\n• Заходите на биржу <b>только через закладку<\/b> или официальное приложение из магазина.\n• Проверяйте адрес сайта и значок замка — подделки отличаются одной буквой.\n• Включите <b>антифишинг-код<\/b> в настройках — он будет показан во всех письмах от биржи.\n• Поддержка биржи <b>никогда не просит<\/b> пароль, коды 2FA, seed-фразу и не просит «установить программу для проверки».\n• Не переходите по ссылкам из Telegram/почты от «менеджеров» и «службы безопасности».\n• Не ставьте на устройство для работы с биржей пиратский софт и сомнительные расширения.", "<b>Финансовая гигиена<\/b>\n\n• Заведите <b>отдельную карту/счёт для P2P<\/b> и пользуйтесь только своими счетами.\n• Не работайте на последние деньги и в долг.\n• Ведите <b>журнал операций<\/b>: дата, сумма, курс, банк, контрагент, результат. Он пригодится для налогов, споров и если банк задаст вопросы.\n• Не передавайте никому свой аккаунт, SIM-карту, карту и доступ в банк — даже за вознаграждение (это прямой путь к блокировкам и проблемам с законом)."], "quiz": [["Какой вариант 2FA предпочтительнее?", ["SMS", "Приложение-аутентификатор", "Без 2FA", "Ответ на вопрос в чате"], 1, "Приложение-аутентификатор защищает от перехвата SIM."], ["Что сделает настоящая поддержка биржи?", ["Попросит код 2FA", "Попросит seed-фразу", "Никогда не попросит коды и пароли", "Попросит перевести деньги на «безопасный счёт»"], 2, "Любая просьба о кодах/паролях — признак мошенников."], ["Как правильно заходить на биржу?", ["По ссылке из рекламы", "Через закладку/официальное приложение", "По ссылке из чата", "Через поиск каждый раз"], 1, "Закладка и официальное приложение защищают от фишинга."], ["Что должно быть у вас под рукой после включения 2FA?", ["Пароль в заметках без защиты", "Резервные коды, сохранённые офлайн", "Код из СМС в мессенджере", "Скриншот QR-кода в галерее"], 1, "Резервные коды помогут восстановить доступ, если потеряете телефон."], ["Что такое антифишинг-код?", ["Пароль от аккаунта", "Секретная фраза, которая показывается в настоящих письмах биржи", "Код подтверждения платежа", "Название бирж"], 1, "Поддельное письмо без вашего кода сразу выдаёт мошенников."]], "practice": ["Заведите отдельную почту только для бирж и придумайте длинный уникальный пароль.", "Установите приложение-аутентификатор и сохраните резервные коды 2FA офлайн.", "Запишите, какие слова от «службы поддержки» будут для вас сигналом мошенничества (например, просьба назвать код)."], "group": "Основы"}, {"title": "Выбор биржи, регистрация и KYC", "pages": ["<b>Как выбрать биржу<\/b>\n\nКритерии:\n• <b>Ликвидность P2P<\/b>: много объявлений по нужной валюте и платёжным методам.\n• <b>Поддержка вашей страны<\/b> и ваших банков. Условия и доступность <b>часто меняются<\/b> — всегда проверяйте актуальную информацию на официальном сайте биржи и в законах вашей страны.\n• Репутация, история, понятные правила споров, поддержка на понятном языке.\n• Комиссии (на многих площадках в P2P комиссии для тейкера нет, но для мейкера может быть).\n\nИзвестные площадки с P2P-разделом: Binance, Bybit, OKX, KuCoin, Bitget, HTX и др. Это не рекомендация, а список для изучения.", "<b>Регистрация: шаги<\/b>\n\n1) Откройте <b>официальный сайт/приложение<\/b> (из закладки или магазина приложений).\n2) Зарегистрируйтесь по почте или телефону, придумайте сильный пароль.\n3) Подтвердите почту/телефон кодом.\n4) Включите <b>2FA<\/b> (приложение) и <b>антифишинг-код<\/b>.\n5) Пройдите <b>KYC<\/b> (верификацию личности): обычно паспорт или ID + селфи/видео.\n6) Дождитесь одобрения (минуты — несколько дней).\n\nДанные в KYC должны быть <b>вашими настоящими<\/b>. Имя в KYC должно совпадать с именем на банковских счетах, которые вы используете для P2P.", "<b>Частые ошибки на этом этапе<\/b>\n\n• Регистрация на чужие документы или «покупка верифицированных аккаунтов» — это ведёт к блокировке и потере средств, а часто и к юридическим проблемам.\n• Несколько аккаунтов у одного человека — нарушение правил большинства бирж.\n• Использование ссылок «с бонусом» от незнакомцев — можно попасть на фишинг.\n• Пропуск настройки безопасности «потом».\n\nПосле KYC в разделе профиля найдите <b>«P2P»<\/b> — там создаётся P2P-профиль (ник) и добавляются платёжные методы."], "quiz": [["Что должно совпадать при работе с P2P?", ["Имя в KYC и имя на банковском счёте", "Цвет карты", "Ник на бирже и ник в Telegram", "Ничего"], 0, "Платежи с чужих или несовпадающих счетов — главная причина блокировок и споров."], ["Можно ли покупать «готовые верифицированные аккаунты»?", ["Да, это экономит время", "Нет — риск блокировки и проблем с законом", "Да, если дёшево", "Да, если продавец с отзывами"], 1, "Чужой аккаунт — запрещён правилами и опасен."], ["Где проверять доступность биржи и методов для вашей страны?", ["В случайных чатах", "На официальном сайте биржи и в законах страны", "У знакомого", "Нигде"], 1, "Условия меняются, ориентируйтесь на официальные источники."], ["Что нужно сделать после регистрации в первую очередь?", ["Внести максимум денег", "Включить 2FA и антифишинг-код", "Создать объявление", "Поделиться реферальной ссылкой"], 1, "Сначала безопасность, потом деньги."], ["Как относиться к ссылкам с «бонусами» от незнакомцев?", ["Переходить сразу", "Осторожно: это может быть фишинг", "Пересылать друзьям", "Вводить на них пароль"], 1, "Заходите на биржу только через закладку или официальное приложение."]], "practice": ["Составьте таблицу из 2–3 бирж: есть ли P2P, какие платёжные методы поддерживаются, какие комиссии. Берите данные только с официальных сайтов.", "Пройдите регистрацию и верификацию на выбранной бирже. Данные в KYC должны быть вашими.", "Включите антифишинг-код и проверьте, что он показывается в письмах от биржи."], "group": "Основы"}, {"title": "Кошельки, платёжные методы, банки", "pages": ["<b>Кошельки на бирже<\/b>\n\n• <b>Funding (Фондовый)<\/b> — сюда приходит крипта из P2P.\n• <b>Spot (Спот)<\/b> — для биржевой торговли парами вроде BTC/USDT.\n• Часто есть <b>Futures/Margin<\/b> — для плеча; новичку туда <b>не нужно<\/b>.\n\nМежду кошельками переводы внутри биржи обычно мгновенные и бесплатные. Названия отличаются по биржам, но логика та же.", {"v": "wallets"}, "<b>Платёжные методы в P2P<\/b>\n\nТипично: банковский перевод, карта, СБП (или аналог в вашей стране), электронные кошельки.\n\nПравила:\n• Метод должен быть оформлен <b>на вас<\/b>.\n• Указывайте реквизиты точно, перепроверяйте перед сохранением.\n• Для каждого банка изучите <b>лимиты<\/b> (на перевод, в сутки, в месяц).\n• Подключайте не больше методов, чем реально используете.", "<b>Банки и блокировки<\/b>\n\nБанки следят за подозрительной активностью: частые переводы от разных людей, круглые суммы, платежи, совпадающие с мошенническими схемами. В ряде стран (например, по закону 115-ФЗ в РФ) банк может <b>приостановить операции и запросить документы<\/b>.\n\nКак снизить риск:\n• Работать с <b>небольшими суммами<\/b> на старте и не гнать оборот.\n• Держать документы и журнал сделок под рукой.\n• Не принимать деньги от третьих лиц и сомнительных отправителей.\n• Ответить банку честно и по существу, если запросят пояснения.\n\nПравила банков и законы меняются — следите за актуальными условиями."], "quiz": [["Куда по умолчанию приходит крипта после P2P?", ["Spot", "Funding", "Futures", "Заморозка навсегда"], 1, "Обычно в фондовый (Funding) кошелёк, оттуда можно перевести на спот."], ["Что рискованно для банковского счёта?", ["Небольшие суммы от верифицированных контрагентов", "Много переводов от незнакомых людей и круглые суммы", "Хранить чеки", "Вести журнал"], 1, "Это типичные признаки подозрительной активности."], ["Чей это должен быть платёжный метод?", ["Любого друга", "Ваш собственный", "Любой, лишь бы работал", "Покупателя"], 1, "Только ваши счета и карты."], ["Что нужно делать с лимитами банка?", ["Игнорировать", "Изучить и учитывать при планировании сделок", "Обходить через чужие карты", "Менять банк каждый день"], 1, "Превышение лимитов и необычная активность повышают риск блокировок."], ["Для чего нужен кошелёк Spot?", ["Для P2P-приёма денег", "Для торговли парами на бирже", "Для хранения паролей", "Для оплаты комиссии банку"], 1, "На споте торгуют по биржевому стакану, например BTC/USDT."]], "practice": ["Найдите в приложении биржи кошельки Funding и Spot и сделайте тестовый внутренний перевод минимальной суммы, если есть что переводить.", "Проверьте лимиты вашего банка на переводы в сутки и в месяц и запишите их.", "Привяжите на бирже ваш собственный платёжный метод и перепроверьте реквизиты."], "group": "Основы"}, {"title": "Покупка USDT на P2P: пошагово", "pages": ["<b>Выбор объявления<\/b>\n\n1) Раздел <b>P2P → Купить<\/b>, актив <b>USDT<\/b>, валюта вашей страны.\n2) Фильтр по <b>платёжному методу<\/b> и сумме.\n3) Смотрите на продавца:\n   • процент выполнения ордеров ≥ 95–98%,\n   • число сделок (лучше от 100+),\n   • время отклика и время на оплату,\n   • условия в описании.\n4) Сравните цену с рыночной: слишком выгодная цена — повод насторожиться.\n5) Начните с <b>минимальной суммы<\/b>.", {"v": "buy"}, "<b>Открытие ордера и оплата<\/b>\n\n1) Введите сумму, нажмите «Купить USDT». Ордер открыт, крипта продавца заморожена.\n2) Откройте реквизиты продавца в ордере. Прочитайте условия и комментарии.\n3) Оплатите <b>ровно ту сумму<\/b>, <b>со своего счёта<\/b>, <b>в срок<\/b> (таймер на странице).\n4) В комментарии к платежу ничего лишнего: слова «крипта», «USDT», «Binance» часто запрещены продавцом.\n5) Нажмите <b>«Оплачено»<\/b> только после реального перевода.\n6) Дождитесь, пока продавец подтвердит. Крипта придёт в Funding-кошелёк.", "<b>Что делать, если что-то не так<\/b>\n\n• Продавец не отпускает — напишите в чат ордера, приложите чек, потом откройте <b>апелляцию<\/b>.\n• Реквизиты изменились — не платите, сверяйтесь только с данными в ордере.\n• Продавец просит отправить деньги по другим реквизитам или в другом мессенджере — это красный флаг.\n• Не выходите из чата ордера и не общайтесь с продавцом вне платформы.\n• Все доказательства (чек, переписка) храните до закрытия ордера.\n\nЕсли оплатили, а ордер отменился по таймеру, <b>немедленно<\/b> открывайте апелляцию."], "quiz": [["Когда нажимать «Оплачено»?", ["До перевода", "После реального перевода денег", "Когда продавец попросит", "Никогда"], 1, "Нажимайте только после фактического платежа."], ["Продавец просит оплатить на другие реквизиты в личных сообщениях. Что делать?", ["Оплатить", "Отказаться и сверяться только с реквизитами в ордере", "Оплатить половину", "Оплатить и написать в поддержку"], 1, "Любые реквизиты вне ордера — риск мошенничества."], ["С какой суммы лучше начинать?", ["С максимальной", "С минимальной", "Со всех накоплений", "С займа"], 1, "Сначала проверьте процесс на небольшой сумме."], ["Что сделать, если продавец после открытия ордера прислал новые реквизиты в чате?", ["Заплатить по новым", "Не платить и сверяться с реквизитами в самом ордере", "Заплатить половину", "Перейти в личные сообщения"], 1, "Смена реквизитов после открытия ордера — типичный признак мошенничества."], ["Что делать, если вы оплатили, а ордер отменился по таймеру?", ["Ждать неделю", "Сразу открыть апелляцию и приложить чек", "Закрыть приложение", "Открыть новый ордер"], 1, "Чем быстрее апелляция и чем лучше доказательства, тем выше шанс решить спор."]], "practice": ["Выберите три объявления на покупку USDT и сравните процент выполнения, число сделок и условия. Запишите, почему выбрали бы одно из них.", "Найдите объявление с подозрительно выгодным курсом и запишите, на что в нём стоит обратить внимание.", "Подготовьте чек-лист из модуля 15 в заметках телефона, чтобы сверяться с ним перед ордером."], "group": "Сделки на P2P"}, {"title": "Продажа USDT на P2P: пошагово", "pages": ["<b>Продажа: чем отличается<\/b>\n\nПри продаже вы получаете деньги на свой счёт, а крипта <b>заморожена<\/b> до вашего решения. Главная ответственность — <b>отпустить крипту только после реального зачисления<\/b>.\n\nШаги:\n1) P2P → <b>Продать<\/b>, USDT, валюта, метод оплаты.\n2) Выберите объявление покупателя, введите сумму.\n3) Укажите свои реквизиты (методы должны быть на вас).\n4) Ждите оплаты и нажатия «Оплачено» покупателем.", "<b>Проверка поступления — золотое правило<\/b>\n\nПеред «Отпустить»:\n• Зайдите в приложение банка <b>самостоятельно<\/b> и убедитесь, что деньги <b>зачислены<\/b>.\n• Сумма совпадает с ордером.\n• Имя отправителя совпадает с именем покупателя на бирже.\n• Нет статуса «в обработке», «на проверке», «заблокировано».\n\nНикогда не ориентируйтесь на <b>скриншот<\/b>, СМС, чат или «чек» от покупателя — их легко подделать. Верить можно только вашему банку.", {"v": "sell"}, "<b>Риски при продаже<\/b>\n\n• <b>Чужие деньги.<\/b> Если покупатель заплатил с чужого счёта, деньги потом могут вернуть как мошеннические — банк заблокирует ваш счёт, а крипта уже ушла.\n• <b>Платёж не от покупателя<\/b> — отказывайтесь и открывайте апелляцию.\n• <b>Возвраты (chargeback)<\/b> по картам.\n• <b>Давление «отпусти быстрее»<\/b> — классический приём мошенников.\n\nЕсли сомневаетесь — <b>не отпускайте<\/b>, открывайте апелляцию. Потерянное время лучше потерянных денег."], "quiz": [["Покупатель прислал скриншот оплаты, но в банке денег нет. Ваши действия?", ["Отпустить крипту", "Не отпускать, проверять банк, при необходимости апелляция", "Отпустить половину", "Попросить покупателя подождать в другом мессенджере"], 1, "Скриншоту верить нельзя, только зачислению в вашем банке."], ["Платёж пришёл от человека с другим именем, чем у покупателя. Что делать?", ["Отпустить", "Не принимать, вернуть и открыть апелляцию", "Оставить как подарок", "Написать в личку"], 1, "Платежи третьих лиц — частая схема мошенничества."], ["Чем опасна «срочность» от покупателя?", ["Ничем", "Это приём давления, чтобы вы пропустили проверку", "Это повышает рейтинг", "Это ускоряет возврат"], 1, "Мошенники торопят, чтобы вы не проверили поступление."], ["Покупатель торопит «отпусти быстрее, у меня время вышло». Что делаете?", ["Отпускаю", "Проверяю банк и не отпускаю до зачисления", "Прошу скриншот", "Связываюсь в мессенджере"], 1, "Спешка — приём давления. Таймер ордера можно продлить, а потерянную крипту не вернуть."], ["Что значит «деньги в обработке» в банке при продаже?", ["Деньги пришли, можно отпускать", "Деньги не зачислены, отпускать нельзя", "Платёж отменён", "Нужно позвонить покупателю"], 1, "Пока деньги не зачислены окончательно, крипту не отпускают."]], "practice": ["Объясните вслух или письменно, почему скриншот оплаты не доказывает, что деньги пришли.", "Откройте приложение вашего банка и найдите, где видно имя отправителя входящего перевода.", "Запишите три признака, при которых вы не отпустите криптовалюту и откроете апелляцию."], "group": "Сделки на P2P"}, {"title": "Схемы мошенничества и защита", "pages": ["<b>Типичные схемы (часть 1)<\/b>\n\n1) <b>Фейковый чек/скриншот.<\/b> Покупатель присылает «оплату», а денег нет.\n2) <b>Платёж с чужой карты.<\/b> Деньги отозвут, а счёт заблокируют.\n3) <b>Ошибочный перевод.<\/b> «Я отправил больше, верни разницу» — банковский возврат только по официальной процедуре, не вручную.\n4) <b>Подмена реквизитов.<\/b> Вам пишут «поменялись реквизиты» уже после открытия ордера.\n5) <b>Уход из платформы.<\/b> «Давай в Telegram, так быстрее» — вне ордера вас не защитят.", "<b>Типичные схемы (часть 2)<\/b>\n\n6) <b>Подделка поддержки.<\/b> «Мы служба безопасности биржи, назовите код/установите приложение» — это мошенники.\n7) <b>«Помощь с апелляцией»<\/b> от незнакомцев, просящих доступ к аккаунту.\n8) <b>«Арендная» схема:<\/b> предлагают сдать аккаунт, карту, SIM — «подработка». Это ведёт к блокировкам и ответственности, т. к. через вас проводят преступные деньги.\n9) <b>Слишком выгодный курс<\/b> — приманка на невыгодные условия или кражу.\n10) <b>Фишинговые ссылки<\/b> «посмотреть ордер/чек».", {"v": "scams"}, "<b>Базовые правила защиты<\/b>\n\n• Работать <b>только внутри ордера<\/b> и чата биржи.\n• Проверять поступление <b>в банке сами<\/b>.\n• Не спешить: ваш таймер — не повод для паники.\n• Не переходить по ссылкам и не устанавливать ПО по просьбе контрагента.\n• Никому не отдавать аккаунт, коды, карты.\n• Спорные ордера документировать (скриншоты чата, чеки), следовать правилам апелляции.\n• Читать правила своего банка и биржи.\n• При подозрении на мошенничество — прекратить сделку и обратиться в поддержку <b>через официальный раздел<\/b> площадки."], "quiz": [["«Служба безопасности» просит установить программу удалённого доступа. Это…", ["Нормальная практика", "Мошенничество", "Обязательная проверка", "Требование банка"], 1, "Реальные службы безопасности такого не требуют."], ["Покупатель просит перейти в личный мессенджер «для скорости». Как поступить?", ["Согласиться", "Остаться в чате ордера", "Дать пароль", "Дать номер карты"], 1, "Вне платформы у вас нет защиты и доказательств."], ["Вам предлагают «сдать» аккаунт в аренду за деньги. Это…", ["Нормальная подработка", "Высокий риск блокировок и ответственности", "Обязательная услуга", "Безопасно"], 1, "Через такие аккаунты проводят криминальные деньги — отвечать придётся вам."], ["Что такое «треугольник» простыми словами?", ["Схема, когда ваши реквизиты показывают чужому человеку, который платит вам за другой товар", "Три кошелька на бирже", "Тип ордера", "Способ защиты аккаунта"], 0, "Деньги жертвы приходят вам, а мошенник получает вашу крипту. Проблемы потом возникают у вас."], ["Как отреагировать на предложение «просто принимать и пересылать деньги за процент»?", ["Согласиться", "Отказаться: это риск блокировок и ответственности", "Согласиться, но на малые суммы", "Попросить договор"], 1, "Участие в транзите чужих денег опасно, даже если вам обещают быстрый заработок."]], "practice": ["Выпишите по памяти 5 схем мошенничества из модуля и по одному способу защиты от каждой.", "Проверьте, нет ли у вас привычки переходить в личные чаты по просьбе контрагента, и решите, что будете отвечать.", "Сохраните на телефоне правило: «Все общение только в чате ордера»."], "group": "Сделки на P2P"}, {"title": "Связки и арбитраж: считаем прибыль", "pages": ["<b>Идея связки<\/b>\n\nКупить USDT там, где он дешевле, и продать там, где дороже. Где можно найти разницу:\n• между <b>платёжными методами<\/b> (банк A → банк B),\n• между <b>биржами<\/b>,\n• между <b>P2P и спотом<\/b>,\n• между <b>фиатными валютами<\/b> (при наличии доступа).\n\nИдея простая, а реализация — нет: надо учитывать лимиты, скорость, комиссии, переводы между кошельками, риски банков и конкуренцию.", "<b>Формула прибыли<\/b>\n\n<code>Прибыль % = (Продажа × (1 − комиссия_продажи) / (Покупка × (1 + комиссия_покупки)) − 1) × 100<\/code>\n\n<b>Пример:<\/b> купили USDT по 95,00 ₽, продали по 97,00 ₽. Комиссий нет.\n97 / 95 − 1 = 2,1 % на оборот.\n\nЕсли на покупке банк берёт 0,5 %, а на продаже 0,3 %:\n97 × 0,997 / (95 × 1,005) − 1 ≈ 1,3 %.\n\nРазница между «красивым» и реальным спредом уже заметна. Для быстрого расчёта используйте команду <code>/calc<\/code> в этом боте.", {"v": "spread"}, "<b>Что ещё влияет на результат<\/b>\n\n• <b>Скорость:<\/b> курс успевает уйти, пока вы ждёте оплату.\n• <b>Лимиты:<\/b> по сумме на ордер и на банковские переводы.\n• <b>Конкуренция:<\/b> выгодные объявления быстро исчезают.\n• <b>Банковские комиссии<\/b> и лимиты на переводы.\n• <b>Блокировки<\/b> и запросы банков.\n• <b>Налоги.<\/b>\n\n<b>План проверки связки:<\/b>\n1) Посчитать на бумаге/калькулятором.\n2) Провести минимальную сделку.\n3) Записать реальный результат и сравнить с расчётом.\n4) Масштабировать осторожно и только если связка стабильна."], "quiz": [["Купили USDT по 90, продали по 92 без комиссий. Спред ≈ ?", ["0,22 %", "2,2 %", "22 %", "0,02 %"], 1, "92/90 − 1 ≈ 2,2 %."], ["Что чаще всего «съедает» теоретическую прибыль?", ["Комиссии, лимиты и скорость", "Погода", "Цвет интерфейса", "Ничего"], 0, "Реальный результат всегда ниже «на бумаге»."], ["Какой первый шаг перед масштабированием связки?", ["Вложить все деньги", "Провести минимальную тестовую сделку", "Взять кредит", "Найти партнёров"], 1, "Проверьте связку на малой сумме."], ["Купили по 100, продали по 101, комиссии по 0,5 % с каждой стороны. Что получится?", ["Хороший плюс", "Результат близок к нулю или чуть ниже", "Прибыль 5 %", "Прибыль 10 %"], 1, "Спред 1 % почти полностью уходит на комиссии: 101×0,995/(100×1,005) ≈ 0,0 %."], ["Что такое безубыточная цена продажи?", ["Цена, при которой вы остаётесь в нуле с учётом комиссий", "Цена биржи", "Максимальная цена", "Цена с максимальным спредом"], 0, "Она рассчитывается так: покупка × (1 + комиссия покупки) / (1 − комиссия продажи)."]], "practice": ["С помощью калькулятора посчитайте связку: покупка 95, продажа 97, комиссии 0,5 % и 0,3 %.", "Посчитайте безубыточную цену продажи для покупки по 95 и тех же комиссий.", "Найдите в реальных объявлениях две цены для связки и посчитайте результат с учётом всех комиссий."], "group": "Заработок и торговля"}, {"title": "Работа мейкером: свои объявления", "pages": ["<b>Зачем становиться мейкером<\/b>\n\nМейкер сам устанавливает цену и условия, а значит, может зарабатывать на постоянном потоке сделок. Но и ответственности больше.\n\n<b>Что нужно:<\/b>\n• Верифицированный аккаунт и (на многих биржах) доступ к созданию объявлений.\n• Баланс в Funding (для продажи) или фиатные средства (для покупки).\n• Привязанные платёжные методы.\n• Время на ответы: слабая активность портит рейтинг.", "<b>Параметры объявления<\/b>\n\n• <b>Тип:<\/b> купить/продать.\n• <b>Цена:<\/b> фиксированная или плавающая (процент от рынка).\n• <b>Лимиты по сумме<\/b> на ордер.\n• <b>Платёжные методы<\/b> и время на оплату.\n• <b>Условия для контрагентов:<\/b> минимум сделок, возраст аккаунта, наличие KYC.\n• <b>Автоответ<\/b> с правилами (чтобы не писать каждому).\n\nЦена чуть лучше конкурентов привлекает сделки, но слишком агрессивная режет прибыль — подбирайте опытным путём.", "<b>Риски мейкера<\/b>\n\n• <b>Быстрое движение курса<\/b> относительно вашей цены — лучше плавающая цена.\n• <b>Потоки от мошенников<\/b>: чем лучше условия, тем больше желающих «разыграть» вас.\n• <b>Объявления без присмотра<\/b> — не оставляйте надолго.\n• <b>Нарушения правил<\/b> площадки — снижают рейтинг или блокируют.\n• <b>Банковские лимиты<\/b> на входящие переводы.\n\n<b>Рекомендации:<\/b> работать малыми лотами, ограничивать доступ только для проверенных контрагентов, вести журнал сделок и регулярно пересматривать цену."], "quiz": [["Какая цена безопаснее для мейкера при волатильном курсе?", ["Фиксированная навсегда", "Плавающая от рынка", "Случайная", "Нулевая"], 1, "Плавающая цена следует за рынком и снижает риск устаревшей цены."], ["Что нужно держать под контролем?", ["Только цену", "Активность, лимиты, чат и поступления", "Ничего", "Только цвет профиля"], 1, "Мейкеру нужно следить за ордерами и своевременно отвечать."], ["Хорошая тактика на старте?", ["Огромные лоты", "Небольшие лоты и ограничения по контрагентам", "Без ограничений", "Максимальный риск"], 1, "Начинайте маленькими лотами и ограничивайте аудиторию."], ["Зачем мейкеру ограничения для контрагентов?", ["Чтобы получить меньше сделок", "Чтобы снизить риск мошенников и сделок с новичками", "Чтобы увеличить комиссию", "Нет смысла"], 1, "Условия вроде минимума сделок отсеивают часть рискованных контрагентов."], ["Что произойдёт с объявлением без присмотра при резком скачке курса?", ["Ничего", "Можно потерять деньги на устаревшей цене", "Курс сам подстроится", "Объявление закроется само"], 1, "Лучше плавающая цена и регулярный контроль."]], "practice": ["Составьте текст автоответа для объявления: условия, время оплаты, запрет платежей третьих лиц.", "Опишите, какие условия для контрагентов вы поставили бы в объявлении и почему.", "Решите, какой максимальный лот вы готовы вести на старте, и запишите это число."], "group": "Заработок и торговля"}, {"title": "Спотовая торговля: основы", "pages": ["<b>Спот vs P2P<\/b>\n\nНа споте вы торгуете на <b>бирже по биржевому стакану<\/b> с другими участниками: например, меняете USDT на BTC по паре BTC/USDT. Нет банков и реквизитов — только крипта.\n\n<b>Ключевые понятия:<\/b>\n• <b>Пара<\/b> (BTC/USDT): базовый актив / котируемый актив.\n• <b>Стакан (order book):<\/b> заявки на покупку и продажу.\n• <b>Спред:<\/b> разница между лучшей ценой покупки и продажи.\n• <b>Ликвидность:<\/b> насколько легко купить/продать без сильного влияния на цену.", "<b>Типы ордеров<\/b>\n\n• <b>Рыночный (Market)<\/b> — исполняется сразу по лучшей цене; возможно проскальзывание.\n• <b>Лимитный (Limit)<\/b> — вы задаёте цену; исполнится, только если рынок дойдёт.\n• <b>Стоп-лимит<\/b> — активируется при достижении цены; используется для защиты (стоп-лосс) или входа.\n\n<b>Комиссии<\/b> — обычно около 0,1 % с каждой стороны (зависит от биржи, уровня и оплаты BNB/другой монетой). Лимитные ордера (мейкер) нередко дешевле рыночных (тейкер). Проверяйте актуальные тарифы.", {"v": "orders"}, "<b>Риск-менеджмент для новичка<\/b>\n\n• Рискуйте не более <b>1–2 % депозита<\/b> на одну сделку.\n• Ставьте <b>стоп-лосс<\/b> и придерживайтесь его.\n• <b>Без плеча<\/b> и фьючерсов, пока не освоите споты.\n• Диверсифицируйте, не вкладывайтесь в «хайповые» монеты ради быстрого заработка.\n• Ведите журнал: вход, выход, причина, результат.\n• Не торгуйте на эмоциях и под влиянием «сигналов» из чатов.\n\nЭто учебная информация, а не инвестиционная рекомендация. Рынок может вызвать потери вплоть до всей суммы."], "quiz": [["Рыночный ордер…", ["Ждёт вашей цены", "Исполняется сразу по лучшей доступной цене", "Всегда дешевле", "Отменяется сам"], 1, "Market-ордер исполняется сразу, но возможно проскальзывание."], ["Какой риск на одну сделку считается разумным для новичка?", ["50 %", "1–2 % депозита", "Весь депозит", "Не нужно ограничивать"], 1, "Правило 1–2 % защищает от серии неудач."], ["Что новичку лучше не использовать?", ["Лимитные ордера", "Кредитное плечо", "Журнал сделок", "Стоп-лосс"], 1, "Плечо сильно увеличивает риск потерь."], ["Что такое стоп-лосс?", ["Ордер, ограничивающий убыток", "Комиссия биржи", "Тип кошелька", "Название пары"], 0, "Стоп-лосс автоматически закрывает позицию при достижении заданной цены против вас."], ["Что такое проскальзывание?", ["Ошибка в интерфейсе", "Разница между ожидаемой и фактической ценой исполнения", "Задержка платежа", "Комиссия за вывод"], 1, "Чаще встречается при рыночных ордерах и малой ликвидности."]], "practice": ["Разберите на бирже пару BTC/USDT: найдите стакан, лучшую цену покупки и продажи и спред.", "Объясните разницу между рыночным и лимитным ордером на примере.", "Посчитайте, сколько составляет риск 1 % от депозита для суммы, которую вы готовы потерять."], "group": "Заработок и торговля"}, {"title": "Закон, налоги, риски, психология", "pages": ["<b>Закон и налоги<\/b>\n\nПравовой статус криптовалют и P2P <b>отличается по странам<\/b> и меняется. До начала:\n• Изучите законы своей страны о криптовалютах и валютных операциях.\n• Узнайте, как облагаются доходы от крипты (в ряде стран нужно декларировать и платить налог).\n• При необходимости проконсультируйтесь с <b>юристом/бухгалтером<\/b>.\n• Храните документы и журнал: даты, суммы, курсы, контрагенты.\n\nБот не даёт юридических консультаций; здесь — общие ориентиры.", "<b>Рыночные и технические риски<\/b>\n\n• <b>Волатильность:<\/b> цены BTC/ETH могут падать на десятки процентов.\n• <b>Депег стейблкоина:<\/b> USDT/USDC могут временно отклониться от $1.\n• <b>Риски биржи:<\/b> блокировка, сбои, взлом. Не храните всё на бирже: часть можно держать в собственном кошельке (и тщательно хранить seed-фразу).\n• <b>Ошибки в сетях при выводе:<\/b> выбирайте правильную сеть (TRC20, ERC20, BEP20 и т. д.) и сначала отправляйте тестовую сумму.\n• <b>Банковские риски<\/b> — блокировки, запросы, лимиты.", "<b>Психология и дисциплина<\/b>\n\n• Не берите кредиты и займы для торговли.\n• Определите <b>лимит потерь<\/b>, при достижении которого вы останавливаетесь.\n• Не пытайтесь «отыграться» после убытка.\n• Помните про FOMO (страх упустить) и жадность: они стоят дороже комиссий.\n• Не доверяйте «гарантированной доходности» и «закрытым чатам с сигналами».\n• Делайте паузы, ведите журнал и анализируйте ошибки.\n\nЦель — не «разбогатеть за неделю», а выстроить безопасный процесс и накопить опыт."], "quiz": [["Что нужно сделать до начала работы с P2P?", ["Ничего", "Изучить законы и налоги своей страны", "Взять кредит", "Купить аккаунт"], 1, "Законы и налоги различаются — это ваша ответственность."], ["Как снизить риск ошибки при выводе крипты?", ["Выбрать любую сеть", "Проверить сеть и отправить тестовую сумму", "Отправить сразу всё", "Не проверять адрес"], 1, "Неправильная сеть может привести к потере средств."], ["Что делать после серии убытков?", ["Удвоить ставку", "Остановиться, разобрать ошибки, снизить риск", "Взять займ", "Ничего"], 1, "Дисциплина важнее попыток «отыграться»."], ["Что нужно подтверждать документами при расчёте налога с продажи?", ["Ничего", "Расходы на покупку", "Только ник на бирже", "Только курс"], 1, "Без подтверждённых расходов налог могут посчитать с полной суммы продажи."], ["Почему не стоит хранить все активы на бирже?", ["Это запрещено", "Есть риск блокировки, сбоев и взлома", "Биржа берёт комиссию", "Нельзя вывести"], 1, "Часть средств можно хранить в собственном кошельке с аккуратным хранением seed-фразы."]], "practice": ["Выпишите, какие налоги и обязанности по крипте есть в вашей стране, и отметьте, что вы не уверены в этих данных.", "Составьте список сетей вывода, которые знаете, и правило: перед выводом всегда проверять сеть и отправлять тест.", "Определите лимит потерь, при достижении которого вы остановитесь, и запишите его."], "group": "Закон и практика"}, {"title": "Россия: закон, налоги и банки", "pages": ["<b>Важное предупреждение<\/b>\n\nЭтот модуль собран из открытых источников по состоянию на <b>2 декабря 2026<\/b>. Закон и практика банков в России быстро меняются, часть норм пока уточняется подзаконными актами. Это не юридическая и не налоговая консультация. Перед сделками сверяйтесь с официальными источниками и, если сомневаетесь, с юристом или налоговым консультантом.", "<b>Что с законом<\/b>\n\n• По данным обзоров, основная часть закона о цифровой валюте (№ 282-ФЗ) вступила в силу <b>1 сентября 2026<\/b>.\n• До <b>30 июня 2027<\/b> действует переходный период: резиденты могут систематически покупать и продавать криптовалюту в своих интересах, от своего имени и за свой счёт.\n• С <b>1 июля 2027<\/b> порядок меняется: сделки в рамках закона нужно проводить через регулируемых участников рынка. Что будет с P2P в рублях после этой даты, зависит от подзаконных актов, следите за новостями.\n• <b>Запрещено<\/b> принимать криптовалюту как оплату за товары и услуги внутри России и сообщать о таком приёме. Не принимайте оплату в крипте за свой курс или услуги.\n• Покупки от 1 млн ₽ попадают под обязательный контроль по 115-ФЗ.\n• Предложение Банка России о лимите 300 тыс. ₽ в год для неквалифицированных инвесторов у одного посредника на конец августа 2026 было проектом. Проверьте, принят ли он.", "<b>Банки: что вызывает вопросы<\/b>\n\nБанки оценивают совокупность признаков. Ориентиры из открытых источников (не официальные правила):\n• больше 10 контрагентов-физлиц в день или 50 в месяц;\n• 30 и более операций в сутки;\n• оборот больше 100 000 ₽ в день или 1 млн ₽ в месяц;\n• быстрое списание поступивших денег;\n• переводы от незнакомых людей и жалобы отправителей.\n\n<b>Схема «треугольник»:<\/b> мошенник покупает у вас USDT, а платит вашими реквизитами жертве, которой продал что-то другое. Жертва платит вам, мошенник получает вашу крипту и исчезает, а проблемы возникают у вас. Защита: сверяйте ФИО отправителя с контрагентом в ордере и не принимайте платежи от третьих лиц.", "<b>Налоги и документы<\/b>\n\n• Хранение криптовалюты и рост курса сами по себе дохода не создают. Доход возникает при продаже или другом выбытии.\n• НДФЛ: <b>13 %<\/b> с годового дохода до 2,4 млн ₽, выше действуют повышенные прогрессивные ставки.\n• Расходы на покупку нужно <b>подтверждать документами<\/b>: выписки банка, история ордеров на бирже. Без подтверждения налог могут посчитать с полной суммы продажи.\n• По данным обзоров, декларацию за 2026 год нужно подать до <b>30 апреля 2027<\/b>, налог уплатить до <b>15 июля 2027<\/b>.\n• Вести журнал сделок удобно на вкладке «Журнал» этого курса.\n\n<b>Если банк заблокировал карту или запросил пояснения:<\/b> спокойно подготовьте историю ордера, подтверждение KYC, выписки по карте и бирже, документы об источнике средств. Не пытайтесь «обойти» блокировку чужими картами."], "quiz": [["Как относиться к сведениям о законе в этом модуле?", ["Как к окончательным и не требующим проверки", "Как к справке на 2 декабря 2026, требующей сверки с официальными источниками", "Как к юридической консультации", "Как к рекламе"], 1, "Законодательство быстро меняется, поэтому нужно проверять актуальные тексты и позицию регуляторов."], ["Можно ли в России принимать криптовалюту как оплату за товары и услуги?", ["Да, без ограничений", "Нет, внутри страны это запрещено, кроме случаев, предусмотренных законом", "Да, если не больше 1000 ₽", "Да, если через друзей"], 1, "Закон запрещает такой приём оплаты и сообщения о нём."], ["Что из этого повышает риск блокировки по 115-ФЗ?", ["Единичные платежи от одного человека", "Много переводов от незнакомых людей и быстрый вывод денег", "Хранение чеков", "Ведение журнала сделок"], 1, "Банки смотрят на совокупность признаков подозрительной активности."], ["Когда возникает налогооблагаемый доход?", ["Когда курс вырос", "Когда вы купили криптовалюту", "При продаже или другом выбытии с доходом", "Когда открыли аккаунт"], 2, "Хранение и рост курса сами по себе дохода не создают."], ["Что полезно подготовить заранее на случай запроса банка?", ["Только номер карты", "История ордеров, выписки, подтверждение KYC и документы об источнике средств", "Ничего", "Пароль от биржи"], 1, "Документы помогают объяснить экономический смысл операций."]], "practice": ["Откройте официальные источники (Банк России, ФНС, Госдума) и найдите текст закона о цифровой валюте. Проверьте, что в этом модуле изменилось к сегодняшнему дню.", "Запишите, какие сроки по налогам и декларации касаются лично вас, и поставьте напоминание.", "Составьте набор документов на случай запроса банка: выписки, история ордеров, подтверждение KYC."], "group": "Закон и практика"}, {"title": "Разбор кейсов: что делать в реальных ситуациях", "pages": ["<b>Кейс 1. «Я оплатил, вот чек»<\/b>\n\nПокупатель прислал скриншот перевода. В вашем банке денег нет.\n<b>Что делать:<\/b> не отпускать. Проверить банк ещё раз, учесть задержки. Сообщить покупателю в чате ордера, что платёж не пришёл, и при необходимости открыть апелляцию. Скриншот ничего не доказывает.\n\n<b>Кейс 2. Платит другой человек<\/b>\n\nДеньги пришли, но ФИО отправителя не совпадает с именем покупателя.\n<b>Что делать:<\/b> не отпускать. Написать в чат ордера, что платёж принять нельзя, и запросить возврат платежа тем же способом. При необходимости обратиться в поддержку площадки. Деньги третьих лиц — частая основа последующих блокировок.\n\n<b>Кейс 3. «Банк глючит, плати на другую карту»<\/b>\n\nПродавец после открытия ордера просит заплатить на другие реквизиты.\n<b>Что делать:<\/b> отказаться, отменить ордер, если ещё не платили, и сообщить в поддержку площадки. Реквизиты меняются только в самом ордере.", "<b>Кейс 4. Банк заблокировал карту<\/b>\n\nПосле нескольких сделок банк приостановил операции и просит пояснения.\n<b>Что делать:<\/b> не паниковать и не продолжать переводы. Собрать историю ордеров, переписку, подтверждение KYC, выписки и данные об источнике средств. Ответить банку по существу и письменно. Не использовать чужие карты и не пытаться обойти ограничения.\n\n<b>Кейс 5. Предложение «работы»<\/b>\n\nВам предлагают принимать деньги на карту и пересылать дальше за процент.\n<b>Что делать:<\/b> отказаться. Участие в транзите чужих денег ведёт к блокировкам и может повлечь ответственность, даже если вам говорят, что это «обычная подработка».\n\n<b>Кейс 6. Курс лучше рынка на 5 %<\/b>\n\nОбъявление выглядит слишком выгодно.\n<b>Что делать:<\/b> не торопиться. Проверить репутацию, условия, сравнить с рынком. Слишком выгодная цена часто сопровождается просьбой уйти из платформы или платежом от третьих лиц.", {"v": "dispute"}], "quiz": [["Платёж пришёл от человека с другим ФИО. Правильное действие?", ["Отпустить крипту", "Не отпускать и вернуть деньги, обратиться в поддержку", "Оставить деньги себе", "Пересчитать комиссию"], 1, "Платежи третьих лиц создают риск возврата и блокировки."], ["Продавец просит платить на другой счёт «из-за сбоя». Что делаете?", ["Плачу", "Отказываюсь, реквизиты только из ордера, сообщаю в поддержку", "Плачу часть", "Прошу прислать на мессенджер"], 1, "Подмена реквизитов — частая схема."], ["Что делать при блокировке карты?", ["Попробовать чужую карту", "Собрать документы и ответить банку", "Удалить историю", "Не отвечать"], 1, "Документы объясняют операцию, обход ограничений ухудшает ситуацию."], ["Вам предлагают «простую подработку» с приёмом и пересылкой денег. Ваш ответ?", ["Соглашаюсь на небольшую сумму", "Отказываюсь", "Спрашиваю друзей", "Соглашаюсь, если процент высокий"], 1, "Транзит чужих денег — прямой путь к блокировкам и ответственности."], ["Что значит «слишком выгодный курс»?", ["Повод сразу согласиться", "Повод насторожиться и перепроверить условия", "Признак надёжного продавца", "Признак мейкера"], 1, "Выгода выше рынка часто маскирует схему."]], "practice": ["Для каждого кейса из модуля запишите свой ответ, затем сверьтесь с разбором.", "Придумайте свой кейс из личного опыта или наблюдения и разберите его по шагам.", "Составьте «карточку действий в споре»: что делать в первые 5 минут, 30 минут и час."], "group": "Закон и практика"}, {"title": "Ошибки новичков и частые вопросы", "pages": ["<b>10 частых ошибок новичков<\/b>\n\n1) Работают на последние деньги или в долг.\n2) Верят скриншоту вместо проверки банка.\n3) Принимают платежи от третьих лиц.\n4) Уходят общаться в сторонние мессенджеры.\n5) Не проверяют сеть при выводе и не отправляют тестовую сумму.\n6) Не включают 2FA или хранят коды в небезопасном месте.\n7) Не ведут журнал сделок.\n8) Гонят оборот и привлекают внимание банка.\n9) Берут «супервыгодные» объявления без проверки.\n10) Делают выводы только по одной удачной сделке.", "<b>Частые вопросы<\/b>\n\n<b>С какой суммы начинать?<\/b> С суммы, потерю которой вы переживёте. Для первых сделок она должна быть минимальной.\n\n<b>Можно ли пользоваться с телефона?<\/b> Да, но с официального приложения и с защищённого устройства.\n\n<b>Сколько идёт ордер?<\/b> Обычно от нескольких минут до часа, время оплаты задаётся в объявлении.\n\n<b>Продавец не отвечает, что делать?<\/b> Не платите дважды, пишите в чат ордера, при необходимости открывайте апелляцию.\n\n<b>Безопасно ли держать USDT на бирже?<\/b> Есть риск блокировки, сбоев и взлома. Часть средств можно хранить в собственном кошельке, внимательно сохранив seed-фразу.\n\n<b>Нужно ли оформлять ИП или платить налоги?<\/b> Это зависит от ваших объёмов и законодательства страны. Уточняйте у юриста или налогового консультанта."], "quiz": [["Какая ошибка новичка самая опасная?", ["Вести журнал сделок", "Доверять скриншоту вместо проверки банка", "Проверять сеть вывода", "Включать 2FA"], 1, "Отпущенная по скриншоту крипта возврату обычно не подлежит."], ["С какой суммы лучше начинать?", ["С максимальной", "С минимальной, потерю которой вы переживёте", "С последних денег", "С кредита"], 1, "Новичок ошибается чаще всего, поэтому ошибки должны быть дешёвыми."], ["Зачем отправлять тестовую сумму при выводе?", ["Чтобы заплатить комиссию дважды", "Чтобы проверить адрес и сеть", "Чтобы ускорить вывод", "Чтобы обойти лимит"], 1, "Неправильная сеть может привести к потере средств."], ["Продавец не отвечает после вашей оплаты. Что делаете?", ["Плачу ещё раз", "Пишу в чат ордера и при необходимости открываю апелляцию", "Удаляю ордер", "Ухожу в мессенджер"], 1, "Сохраняйте доказательства и используйте механизм апелляции."], ["Где стоит хранить часть средств для снижения рисков платформы?", ["Только на бирже", "В собственном кошельке с аккуратным хранением seed-фразы", "В заметках телефона", "В мессенджере"], 1, "Распределение хранения снижает зависимость от одной площадки."]], "practice": ["Прочитайте список ошибок и отметьте те, которые вы могли бы допустить.", "Для каждой отмеченной ошибки запишите одно правило-страховку.", "Составьте свой список вопросов, на которые вы пока не знаете ответа, и найдите ответы на официальных источниках."], "group": "Закон и практика"}, {"title": "План первой недели и чек-листы", "pages": ["<b>План на 7 дней<\/b>\n\n<b>День 1.<\/b> Безопасность: почта, менеджер паролей, 2FA-приложение.\n<b>День 2.<\/b> Регистрация на бирже, KYC, антифишинг.\n<b>День 3.<\/b> Платёжные методы, изучение P2P-стакана, фильтров, продавцов.\n<b>День 4.<\/b> Первая <b>покупка<\/b> USDT на минимальную сумму.\n<b>День 5.<\/b> Первая <b>продажа<\/b> минимальной суммы, проверка поступления в банке.\n<b>День 6.<\/b> Считаем связки через <code>/calc<\/code>, наблюдаем спреды.\n<b>День 7.<\/b> Разбор журнала, выводы, корректировка плана.", {"v": "week"}, "<b>Чек-лист перед каждым ордером<\/b>\n\n☐ Я на официальном сайте/приложении\n☐ Контрагент с хорошей репутацией и историей\n☐ Реквизиты — только из ордера\n☐ Платёж с моего счёта / на мой счёт\n☐ Сумма точная, срок не истёк\n☐ Не ухожу из чата ордера\n☐ Крипту отпускаю <b>только после зачисления<\/b> в банке\n☐ Сохранил чеки и скриншоты\n☐ Записал в журнал", "<b>Что дальше<\/b>\n\n• Пройдите модули повторно и сдайте тесты с высоким результатом.\n• Изучите условия 2–3 разных бирж и сравните спреды.\n• Попробуйте роль мейкера с небольшими лотами.\n• Освойте спот-торговлю на демо/минимальных суммах.\n• Следите за новостями регулирования и условиями банков.\n\nПомните: образовательный материал не является финансовой, юридической или налоговой консультацией. Вы действуете на свой риск. Удачи и осторожности!"], "quiz": [["Когда отпускать крипту при продаже?", ["Когда покупатель попросил", "После зачисления денег на ваш счёт", "После скриншота", "Через день"], 1, "Только после реального зачисления в вашем банке."], ["С чего лучше начать на первой неделе?", ["С максимальной суммы", "С безопасности и минимальных сделок", "С плеча", "С чужих аккаунтов"], 1, "Безопасность и маленькие суммы — основа."], ["Зачем вести журнал сделок?", ["Для красоты", "Для анализа, налогов и споров", "Не нужно", "Для рекламы"], 1, "Журнал помогает в спорах, налогах и разборе ошибок."], ["Что стоит делать перед каждым ордером?", ["Сверяться с чек-листом", "Действовать по настроению", "Торопиться", "Игнорировать условия"], 0, "Чек-лист снижает вероятность ошибок и спешки."], ["Каким должен быть размер первых сделок?", ["Максимально возможным", "Минимальным, чтобы проверить процесс", "Как у опытных трейдеров", "Равным всем накоплениям"], 1, "Сначала отработайте процесс на сумме, потерю которой переживёте."]], "practice": ["Распишите свой план на 7 дней по дням и поставьте напоминания.", "Заведите журнал сделок на вкладке «Журнал» и внесите тестовую запись.", "Пройдите итоговый экзамен и отметьте темы, где ошиблись."], "group": "Старт"}], "glossary": {"P2P": "Peer-to-peer: сделка напрямую между двумя людьми, биржа выступает гарантом (эскроу).", "Эскроу": "Блокировка актива до выполнения условий сделки.", "Мейкер": "Тот, кто создаёт объявление или лимитную заявку.", "Тейкер": "Тот, кто принимает существующее объявление или исполняет заявку по рынку.", "KYC": "Know Your Customer — верификация личности на бирже.", "2FA": "Двухфакторная аутентификация: пароль + одноразовый код.", "Антифишинг-код": "Ваш секретный код в письмах биржи — подделку по нему видно.", "USDT": "Стейблкоин, привязанный к доллару США.", "Стейблкоин": "Криптовалюта с привязкой к стабильному активу (обычно доллару).", "Депег": "Отклонение цены стейблкоина от привязки.", "Спред": "Разница между ценами покупки и продажи.", "Связка": "Цепочка покупки и продажи для заработка на разнице цен.", "Арбитраж": "Заработок на разнице цен одного актива в разных местах или методах.", "Стакан": "Список заявок на покупку и продажу с ценами и объёмами.", "Ликвидность": "Способность быстро купить/продать без сильного влияния на цену.", "Проскальзывание": "Разница между ожидаемой и фактической ценой исполнения.", "Стоп-лосс": "Ордер для ограничения убытка при движении цены против вас.", "Funding": "Фондовый кошелёк биржи — сюда приходит крипта из P2P.", "Spot": "Спотовый кошелёк для торговли парами на бирже.", "Апелляция": "Спор по ордеру, рассматриваемый поддержкой биржи.", "Чарджбэк": "Возврат платежа банком по заявлению отправителя.", "115-ФЗ": "Российский закон о противодействии легализации доходов; основание для блокировок банков.", "Сеть вывода": "Блокчейн, по которому отправляется крипта (TRC20, ERC20, BEP20 и др.).", "FOMO": "Страх упустить выгоду: толкает на импульсивные сделки.", "Треугольник": "Схема, где ваши реквизиты показывают жертве мошенника, а крипту получает мошенник. Проблемы возникают у вас.", "Дроп": "Человек, через чей счёт или карту проводят чужие деньги. Участие рискованно и ведёт к блокировкам и ответственности.", "Антифрод": "Система банка или биржи для выявления подозрительных операций.", "Seed-фраза": "Набор слов для восстановления кошелька. Никому не сообщается и хранится офлайн.", "Кастодиальный кошелёк": "Кошелёк, где ключи хранит третья сторона (например, биржа).", "Журнал сделок": "Ваши записи о каждой операции: дата, сумма, курс, банк, контрагент, результат.", "Безубыточность": "Цена продажи, при которой с учётом комиссий вы остаётесь в нуле.", "282-ФЗ": "Российский закон о цифровой валюте; основная часть вступила в силу 1 сентября 2026 (по открытым источникам).", "161-ФЗ": "Закон о национальной платёжной системе; на его основании банки могут ограничивать операции при признаках мошенничества.", "НДФЛ": "Налог на доходы физических лиц; в России 13 % с годового дохода до 2,4 млн ₽, выше повышенные ставки."}, "exam": [["Что делает эскроу в P2P?", ["Принимает рубли от покупателя", "Замораживает крипту продавца до подтверждения оплаты", "Гарантирует курс", "Проверяет банк"], 1, "Крипта заблокирована на бирже, пока продавец не отпустит её."], ["Какой второй фактор для входа предпочтительнее SMS?", ["Электронная почта", "Приложение-аутентификатор", "Голосовой код", "Пароль из блокнота"], 1, "SIM-карту можно перехватить, приложение надёжнее."], ["Какие данные должны совпадать при P2P?", ["Имя в KYC и имя владельца счёта", "Ник и телефон", "Банк и биржа", "Цвет карты"], 0, "Платежи с чужих счетов — частая причина блокировок и споров."], ["Когда нажимать «Оплачено» при покупке?", ["До перевода", "После реального перевода", "По просьбе продавца", "Через сутки"], 1, "Нажатие без оплаты нарушает правила и портит репутацию."], ["Когда отпускать крипту при продаже?", ["Когда покупатель попросил", "После скриншота", "После зачисления денег на ваш счёт и проверки отправителя", "Через час"], 2, "Верить можно только вашему банку."], ["Что делать, если продавец прислал новые реквизиты в чате?", ["Заплатить", "Не платить, сверяться с реквизитами в ордере и сообщить в поддержку", "Заплатить половину", "Продолжить в мессенджере"], 1, "Подмена реквизитов — типичная схема."], ["Купили по 90, продали по 92 без комиссий. Прибыль примерно?", ["0,2 %", "2,2 %", "22 %", "0,02 %"], 1, "92/90 − 1 ≈ 2,2 %."], ["Какой риск на сделку считается разумным для новичка?", ["10–20 %", "1–2 % депозита", "Весь депозит", "Не нужно ограничивать"], 1, "Правило 1–2 % защищает от серии неудач."], ["Что нужно сделать при блокировке карты банком?", ["Использовать чужую карту", "Собрать документы и ответить банку", "Игнорировать", "Удалить историю"], 1, "Документы объясняют смысл операций."], ["Что происходит с доходом от продажи криптовалюты при расчёте налога?", ["Не учитывается", "Уменьшается на подтверждённые расходы на покупку", "Облагается всегда по 50 %", "Налог платит биржа"], 1, "Подтверждённые расходы уменьшают налоговую базу."], ["Можно ли в России принимать криптовалюту как оплату за товары и услуги?", ["Да", "Нет, внутри страны это запрещено, кроме случаев, предусмотренных законом", "Да, до 1000 ₽", "Да, если через друзей"], 1, "Это следует из закона, вступившего в силу 1 сентября 2026."], ["Предложение «подработки» с приёмом и пересылкой чужих денег. Что делаете?", ["Соглашаюсь", "Отказываюсь, это риск блокировок и ответственности", "Соглашаюсь на малую сумму", "Прошу договор"], 1, "Транзит чужих денег — опасная схема."]]};
+const LESSONS = DATA.lessons;
+const GLOSS = DATA.glossary;
+const EXAM = { title: "Итоговый экзамен", quiz: DATA.exam, ratio: 0.75 };
+const PASS_RATIO = 0.6;
+const KEY = "p2p-course-progress-v2";
+
+function loadProgress() {
+  try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; }
+}
+function saveProgress() { try { localStorage.setItem(KEY, JSON.stringify(progress)); } catch (e) {} }
+let progress = loadProgress();
+progress.mods = progress.mods || {};
+progress.tasks = progress.tasks || {};
+progress.journal = progress.journal || [];
+
+/* ---------------- Схемы и иллюстрации ---------------- */
+// Универсальная вертикальная схема из шагов: {who, title, text, tone, note}
+// tone: "buyer" | "seller" | "exch" | "warn" | "ok"
+function stepsHTML(list, opts) {
+  opts = opts || {};
+  return `<ol class="flow">` + list.map((s, i) => `
+    <li class="flow-step tone-${s.tone || "buyer"} ${s.out ? "is-out" : ""}">
+      <span class="flow-n">${s.n || i + 1}</span>
+      <div class="flow-body">
+        ${s.who ? `<span class="chip tone-${s.tone || "buyer"}">${esc(s.who)}</span>` : ""}
+        <b>${esc(s.title)}</b>
+        ${s.text ? `<p>${esc(s.text)}</p>` : ""}
+        ${s.note ? `<small class="flow-note">${esc(s.note)}</small>` : ""}
+      </div>
+    </li>`).join("") + `</ol>`;
+}
+
+const VISUALS = {
+  escrow() {
+    return `<span class="tag">Схема</span>
+      <h3 class="v-title">Как эскроу защищает сделку</h3>
+      <p class="v-lead">Пример: вы покупаете USDT за рубли. Деньги идут напрямую между банками, а биржа держит криптовалюту продавца под замком.</p>
+      <div class="legend"><span class="chip tone-buyer">Вы (покупатель)</span><span class="chip tone-exch">Биржа</span><span class="chip tone-seller">Продавец</span></div>
+      ${stepsHTML([
+        { who: "Продавец", tone: "seller", title: "Выставляет объявление", text: "Он указывает цену, лимиты и свои реквизиты для оплаты." },
+        { who: "Вы", tone: "buyer", title: "Открываете ордер", text: "Выбираете сумму и нажимаете «Купить USDT»." },
+        { who: "Биржа", tone: "exch", title: "Замораживает USDT продавца", text: "Пока ордер открыт, продавец не может вывести эти монеты." },
+        { who: "Вы", tone: "buyer", title: "Платите в банк продавца", text: "Со своего счёта, точную сумму, в срок.", note: "Здесь биржа не участвует и деньги не видит.", out: true },
+        { who: "Вы", tone: "buyer", title: "Нажимаете «Оплачено»", text: "Только после реального перевода." },
+        { who: "Продавец", tone: "seller", title: "Проверяет свой банк", text: "Убеждается, что деньги пришли, и имя отправителя совпадает." },
+        { who: "Биржа", tone: "exch", title: "Отпускает USDT вам", text: "Монеты приходят в кошелёк Funding.", tone2: "ok" },
+      ])}
+      <p class="v-foot">Пунктирная рамка показывает шаг вне биржи. Именно тут возникают основные риски, поэтому дальше мы учимся проверять платежи.</p>`;
+  },
+
+  security() {
+    return `<span class="tag">Схема</span>
+      <h3 class="v-title">Пять слоёв защиты аккаунта</h3>
+      <p class="v-lead">Каждый слой закрывает свою угрозу. Настройте их до внесения первых денег.</p>
+      ${stepsHTML([
+        { title: "Отдельная почта", text: "Только для бирж. Защищает от утечек с других сайтов.", tone: "ok" },
+        { title: "Уникальный пароль", text: "Длинный, из менеджера паролей. Не повторяется нигде.", tone: "ok" },
+        { title: "2FA в приложении", text: "Google Authenticator, Aegis или аналог. Не SMS.", note: "Резервные коды храните офлайн.", tone: "ok" },
+        { title: "Антифишинг-код", text: "Секретная фраза в настоящих письмах биржи. Нет её, значит письмо поддельное.", tone: "ok" },
+        { title: "Вход только по закладке", text: "Сайт или официальное приложение. Не по ссылкам из чатов и рекламы.", tone: "ok" },
+      ])}`;
+  },
+
+  wallets() {
+    return `<span class="tag">Схема</span>
+      <h3 class="v-title">Кошельки на бирже и путь монет</h3>
+      <div class="wal">
+        <div class="wal-box tone-seller"><b>P2P-сделка</b><small>Купили USDT за рубли</small></div>
+        <div class="wal-arrow" aria-hidden="true"><i></i><span>приходит сюда</span></div>
+        <div class="wal-box tone-buyer"><b>Funding</b><small>Фондовый кошелёк: хранение и P2P</small></div>
+        <p class="wal-from">Из Funding монеты можно отправить:</p>
+        <div class="wal-split">
+          <div class="wal-branch">
+            <span class="wal-label">на Spot: внутренний перевод, мгновенно</span>
+            <div class="wal-box tone-exch"><b>Spot</b><small>Торговля парами, например BTC/USDT</small></div>
+          </div>
+          <div class="wal-branch">
+            <span class="wal-label">на свой кошелёк: вывод, нужна верная сеть</span>
+            <div class="wal-box tone-ok"><b>Свой кошелёк</b><small>Вы храните seed-фразу сами</small></div>
+          </div>
+          <div class="wal-branch">
+            <span class="wal-label">на Futures / Margin: торговля с плечом</span>
+            <div class="wal-box dashed"><b>Futures / Margin</b><small>Новичку не нужна</small></div>
+          </div>
+        </div>
+      </div>`;
+  },
+
+  buy() {
+    return `<span class="tag">Пошаговая схема</span>
+      <h3 class="v-title">Покупка USDT: 6 шагов</h3>
+      <div class="mock" aria-label="Пример карточки ордера">
+        <div class="mock-row"><span>Купить</span><b>USDT</b></div>
+        <div class="mock-row"><span>Цена</span><b>95,00 ₽</b></div>
+        <div class="mock-row"><span>Сумма</span><b>1 000 ₽ → 10,53 USDT</b></div>
+        <div class="mock-row"><span>Оплатить в течение</span><b class="mock-timer">14:32</b></div>
+        <div class="mock-row"><span>Продавец</span><b>98 % · 340 сделок</b></div>
+        <div class="mock-btn">Оплачено</div>
+        <small class="note">Макет для примера. Реальный интерфейс зависит от биржи.</small>
+      </div>
+      ${stepsHTML([
+        { title: "Выберите объявление", text: "Фильтр: USDT, ваша валюта, ваш платёжный метод. Смотрите процент выполнения и число сделок." },
+        { title: "Начните с минимальной суммы", text: "Первые сделки нужны, чтобы отработать процесс." },
+        { title: "Откройте ордер и прочитайте условия", text: "Реквизиты берите только из самого ордера." },
+        { title: "Оплатите со своего счёта", text: "Точная сумма, в срок, без лишних комментариев к платежу.", out: true, note: "Вне биржи, в вашем банке." },
+        { title: "Нажмите «Оплачено»", text: "Только после реального перевода.", tone: "warn" },
+        { title: "Дождитесь подтверждения", text: "Монеты придут в Funding. Чек и переписку сохраните до закрытия ордера.", tone: "ok" },
+      ])}`;
+  },
+
+  sell() {
+    const q = (t, no, tone) => `<div class="dec-q"><b>${esc(t)}</b>${no ? `<div class="dec-no"><span class="chip tone-warn">Нет</span> ${esc(no)}</div>` : ""}<span class="dec-yes">Да ↓</span></div>`;
+    return `<span class="tag">Дерево решений</span>
+      <h3 class="v-title">Продажа: отпускать ли крипту?</h3>
+      <p class="v-lead">Идите по вопросам сверху вниз. Если на любом шаге ответ «нет», крипту не отпускаете.</p>
+      <div class="dec">
+        <div class="dec-start">Покупатель нажал «Оплачено»</div>
+        ${q("Деньги зачислены в вашем банке?", "Не отпускайте. Проверьте банк ещё раз. Скриншот не доказательство. Если денег нет, откройте апелляцию.")}
+        ${q("Имя отправителя совпадает с покупателем?", "Не отпускайте. Платёж третьего лица. Верните деньги и обратитесь в поддержку.")}
+        ${q("Сумма точная, статус окончательный?", "Не отпускайте. «В обработке» не значит «зачислено». Дождитесь или откройте апелляцию.")}
+        <div class="dec-end">Можно нажимать «Отпустить»</div>
+      </div>
+      <p class="v-foot">Давление «отпусти быстрее» тоже ответ «нет». Таймер ордера можно продлить, потерянные монеты не вернуть.</p>`;
+  },
+
+  scams() {
+    const cards = [
+      ["Фейковый чек", "Покупатель прислал скриншот, в банке пусто.", "Верить только своему банку."],
+      ["Чужая карта", "Платёж пришёл от человека с другим именем.", "Не принимать, вернуть, апелляция."],
+      ["Новые реквизиты", "После открытия ордера просят платить «на другую карту».", "Реквизиты только из ордера."],
+      ["Уход из чата", "«Давай в Telegram, так быстрее».", "Остаться в чате ордера."],
+      ["«Служба безопасности»", "Просят код 2FA или установить программу.", "Прекратить общение. Настоящая поддержка так не делает."],
+      ["«Подработка»", "Предлагают принимать и пересылать деньги за процент.", "Отказаться: риск блокировок и ответственности."],
+    ];
+    return `<span class="tag">Карточки</span>
+      <h3 class="v-title">Шесть красных флагов</h3>
+      <div class="cards">${cards.map(c => `
+        <div class="rf">
+          <b>${esc(c[0])}</b>
+          <p><span class="rf-l">Выглядит так</span>${esc(c[1])}</p>
+          <p class="rf-do"><span class="rf-l">Что делать</span>${esc(c[2])}</p>
+        </div>`).join("")}</div>`;
+  },
+
+  spread() {
+    const buy = 95, sell = 97, fb = 0.5, fs = 0.3;
+    const cb = buy * fb / 100, cs = sell * fs / 100;
+    const profit = sell - buy - cb - cs;
+    const seg = [
+      ["Покупка", buy, "seg-base"],
+      ["Комиссия покупки", cb, "seg-fee"],
+      ["Комиссия продажи", cs, "seg-fee2"],
+      ["Прибыль", profit, "seg-profit"],
+    ];
+    const total = seg.reduce((s, x) => s + x[1], 0);
+    const pct = profit / (buy + cb) * 100;
+    return `<span class="tag">Диаграмма</span>
+      <h3 class="v-title">Куда уходит спред</h3>
+      <p class="v-lead">Покупка по ${buy}, продажа по ${sell}, комиссии ${fb} % и ${fs} %. Вся полоса равна цене продажи за 1 USDT (${sell}).</p>
+      <div class="stack" role="img" aria-label="Структура цены продажи">
+        ${seg.map(x => `<i class="${x[2]}" style="flex:${x[1] / total}"></i>`).join("")}
+      </div>
+      <ul class="stack-leg">
+        ${seg.map(x => `<li><i class="${x[2]}"></i><span>${x[0]}</span><b>${fmt(x[1], 2)}</b></li>`).join("")}
+      </ul>
+      <div class="result"><small>Итог на 1 USDT</small><div class="big">+${fmt(profit, 2)} ₽ (${fmt(pct, 2)} %)</div>
+        <small>Спред на бумаге ${fmt((sell / buy - 1) * 100, 2)} %, после комиссий ${fmt(pct, 2)} %.</small></div>
+      <p class="v-foot">Прибыль на полосе почти не видна рядом с ценой покупки. Это и есть главный урок: небольшой спред легко съедают комиссии.</p>
+      <div class="actions"><span></span><button class="btn" data-act="tocalc">Посчитать свою связку</button></div>`;
+  },
+
+  orders() {
+    const asks = [["95,40", "1 200"], ["95,30", "800"], ["95,20", "2 500"]];
+    const bids = [["95,10", "1 800"], ["95,00", "3 000"], ["94,90", "900"]];
+    return `<span class="tag">Схема</span>
+      <h3 class="v-title">Стакан и два типа ордеров</h3>
+      <div class="book" role="img" aria-label="Пример стакана заявок">
+        <div class="book-h"><span>Цена</span><span>Объём</span></div>
+        ${asks.map(r => `<div class="book-r ask"><span>${r[0]}</span><span>${r[1]}</span></div>`).join("")}
+        <div class="book-spread">Спред 0,10: лучшая продажа 95,20, лучшая покупка 95,10</div>
+        ${bids.map(r => `<div class="book-r bid"><span>${r[0]}</span><span>${r[1]}</span></div>`).join("")}
+      </div>
+      <div class="two">
+        <div class="cmp"><b>Рыночный</b><p>Исполняется сразу по лучшей цене напротив, в примере 95,20. Быстро, но возможно проскальзывание на больших объёмах.</p></div>
+        <div class="cmp"><b>Лимитный</b><p>Вы задаёте цену, например 95,10, и встаёте в очередь в стакане. Исполнится, только если рынок дойдёт до цены.</p></div>
+      </div>
+      <p class="v-foot">Данные в стакане выдуманы для примера.</p>`;
+  },
+
+  dispute() {
+    return `<span class="tag">Схема</span>
+      <h3 class="v-title">Спор по ордеру: что делать по минутам</h3>
+      ${stepsHTML([
+        { n: "0", title: "Остановитесь", text: "Не платите повторно и не отпускайте крипту. Не уходите из чата ордера.", tone: "warn" },
+        { n: "5", title: "Соберите доказательства", text: "Чек, скриншоты чата, выписка банка. Сохраните до закрытия ордера.", tone: "buyer" },
+        { n: "10", title: "Напишите в чат ордера", text: "Коротко и по фактам: что произошло и какой результат вы ждёте.", tone: "buyer" },
+        { n: "30", title: "Откройте апелляцию", text: "Если ответа нет. Приложите все материалы, пишите спокойно.", tone: "exch" },
+        { n: "!", title: "Дальше", text: "Следуйте инструкциям поддержки площадки, только через официальный раздел.", tone: "ok" },
+      ])}`;
+  },
+
+  week() {
+    return `<span class="tag">План</span>
+      <h3 class="v-title">Первая неделя по дням</h3>
+      ${stepsHTML([
+        { n: "1", title: "Безопасность", text: "Почта, менеджер паролей, 2FA в приложении." },
+        { n: "2", title: "Регистрация", text: "Биржа, KYC, антифишинг-код." },
+        { n: "3", title: "Разведка", text: "Платёжные методы, стакан P2P, фильтры, продавцы." },
+        { n: "4", title: "Первая покупка", text: "Минимальная сумма USDT.", tone: "seller" },
+        { n: "5", title: "Первая продажа", text: "Минимальная сумма, проверка поступления в банке.", tone: "seller" },
+        { n: "6", title: "Считаем связки", text: "Калькулятор и журнал сделок." },
+        { n: "7", title: "Разбор", text: "Журнал, выводы, итоговый экзамен.", tone: "ok" },
+      ])}`;
+  },
+};
+function visualHTML(key) { return (VISUALS[key] || (() => ""))(); }
+
+let state = { view: "home", m: 0, p: 0, quiz: null, filter: "", confirm: null, csv: null, jmsg: "" };
+
+const app = document.getElementById("app");
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fmt = (x, d) => x.toLocaleString("ru-RU", { minimumFractionDigits: d, maximumFractionDigits: d });
+const passedCount = () => LESSONS.filter((_, i) => progress.mods[i] && progress.mods[i].passed).length;
+const tasksDone = i => (progress.tasks[i] || []).filter(Boolean).length;
+
+// Двойной перенос — абзац, строки с "•" — список, одиночный перенос — <br>
+function renderProse(src) {
+  return src.split("\n\n").map(block => {
+    const lines = block.split("\n");
+    let out = "", list = [], plain = [];
+    const flushList = () => { if (list.length) { out += "<ul>" + list.map(l => "<li>" + l + "</li>").join("") + "</ul>"; list = []; } };
+    const flushPlain = () => { if (plain.length) { out += "<p>" + plain.join("<br>") + "</p>"; plain = []; } };
+    lines.forEach(line => {
+      if (line.startsWith("• ")) { flushPlain(); list.push(line.slice(2)); }
+      else { flushList(); plain.push(line); }
+    });
+    flushList(); flushPlain();
+    return out;
+  }).join("");
+}
+
+function route() {
+  const h = location.hash.slice(1) || "home";
+  const lm = /^lesson-(\d+)$/.exec(h);
+  if (lm && LESSONS[+lm[1]]) state = { ...state, view: "lesson", m: +lm[1], p: 0, quiz: null };
+  else if (h === "glossary") state = { ...state, view: "glossary" };
+  else if (h === "calc") state = { ...state, view: "calc" };
+  else if (h === "journal") state = { ...state, view: "journal", confirm: null, csv: null, jmsg: "" };
+  else if (h === "exam") state = { ...state, view: "exam", quiz: null };
+  else state = { ...state, view: "home", confirm: null };
+  render();
+  window.scrollTo(0, 0);
+}
+function go(hash) { if (location.hash === "#" + hash) route(); else location.hash = hash; }
+window.addEventListener("hashchange", route);
+
+function setNav() {
+  const cur = state.view === "lesson" ? "home" : state.view;
+  document.querySelectorAll("#nav a").forEach(a => {
+    if (a.dataset.nav === cur) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  });
+}
+
+/* ---------------- Главная ---------------- */
+function viewHome() {
+  const done = passedCount(), total = LESSONS.length;
+  const nextIdx = LESSONS.findIndex((_, i) => !(progress.mods[i] && progress.mods[i].passed));
+  let lastGroup = null;
+  const rows = LESSONS.map((l, i) => {
+    const r = progress.mods[i];
+    const st = r ? (r.passed ? "Зачтён " : "Пересдать ") + r.score + "/" + r.total : "Не начат";
+    let head = "";
+    if (l.group && l.group !== lastGroup) { head = `<li class="group-title" role="presentation">${esc(l.group)}</li>`; lastGroup = l.group; }
+    return head + `<li><button class="module ${r && r.passed ? "done" : ""} ${i === nextIdx ? "next" : ""}" data-act="open" data-m="${i}">
+      <span class="num">${r && r.passed ? "✓" : i + 1}</span><span class="ttl">${esc(l.title)}</span><span class="st">${st}</span><span class="chev" aria-hidden="true">›</span></button></li>`;
+  }).join("");
+  const ex = progress.exam;
+  const exSt = ex ? (ex.passed ? "Сдан " : "Пересдать ") + ex.score + "/" + ex.total : "Не сдан";
+  const pct = Math.round(done / total * 100);
+  let cta = "";
+  if (nextIdx >= 0) {
+    const started = Object.keys(progress.mods).length > 0;
+    cta = `<button class="btn primary big-btn" data-act="open" data-m="${nextIdx}">${started ? "Продолжить" : "Начать"}: модуль ${nextIdx + 1}</button>`;
+  } else {
+    cta = `<button class="btn primary big-btn" data-act="exam">${ex && ex.passed ? "Экзамен сдан. Пересдать" : "Все модули пройдены. К экзамену"}</button>`;
+  }
+  return `
+    <section class="hero">
+      <div class="hero-text">
+        <h1>P2P с нуля: от регистрации до первых сделок</h1>
+        <p class="lead">${total} модулей со схемами, практикой и тестами. Безопасность, биржи и KYC, покупка и продажа USDT, мошеннические схемы, связки, работа мейкером, основы спота и правила для России. В конце итоговый экзамен.</p>
+      </div>
+      <div class="ring" style="--p:${pct}%" role="img" aria-label="Пройдено ${done} из ${total} модулей"><div><b>${done}/${total}</b><small>модулей</small></div></div>
+    </section>
+    ${cta}
+    <ul class="modules">${rows}
+      <li class="group-title" role="presentation">Финал</li>
+      <li><button class="module ${ex && ex.passed ? "done" : ""}" data-act="exam">
+        <span class="num">${ex && ex.passed ? "✓" : "★"}</span><span class="ttl">Итоговый экзамен</span><span class="st">${exSt}</span><span class="chev" aria-hidden="true">›</span></button></li>
+    </ul>
+    <p class="notice">Материалы образовательные и не являются финансовой, юридической или налоговой консультацией. Криптовалюты и P2P связаны с рисками потери средств. Условия бирж и законы меняются, проверяйте актуальную информацию. Прогресс и журнал хранятся только в этом браузере.</p>
+    <div class="reset">
+      ${state.confirm === "reset"
+        ? `<button class="btn" data-act="reset-yes">Точно сбросить прогресс и журнал?</button> <button class="btn" data-act="reset-no">Отмена</button>`
+        : `<button class="linkbtn" data-act="reset">Сбросить прогресс</button>`}
+    </div>`;
+}
+
+/* ---------------- Урок: страницы, практика ---------------- */
+function viewLesson() {
+  const l = LESSONS[state.m];
+  if (state.quiz) return viewQuiz(l, "lesson");
+  const n = l.pages.length, p = state.p;
+  const hasPractice = l.practice && l.practice.length;
+  const steps = n + (hasPractice ? 1 : 0);
+  const dots = Array.from({ length: steps }, (_, i) => `<i class="${i <= p ? "on" : ""}"></i>`).join("");
+  const isPractice = hasPractice && p === n;
+  const last = p === steps - 1;
+  const title = `${state.m + 1}. ${esc(l.title)}`;
+  let body;
+  if (isPractice) {
+    const done = progress.tasks[state.m] || [];
+    body = `<span class="tag">Практика</span>
+      <p>Выполните задания в своём темпе и отмечайте их. Отметки сохраняются в этом браузере.</p>
+      <ul class="tasks">${l.practice.map((t, i) => `<li><label class="task ${done[i] ? "done" : ""}">
+        <input type="checkbox" data-task="${i}" ${done[i] ? "checked" : ""}><span>${esc(t)}</span></label></li>`).join("")}</ul>`;
+  } else if (typeof l.pages[p] === "object") {
+    body = `<div class="visual">${visualHTML(l.pages[p].v)}</div>`;
+  } else {
+    body = `<div class="prose">${renderProse(l.pages[p])}</div>`;
+  }
+  return `
+    <div class="card">
+      <div class="crumb">
+        <button class="linkbtn" data-act="home">← Все модули</button>
+        <span>${isPractice ? "Практика" : (typeof l.pages[p] === "object" ? "Схема" : "Страница " + (p + 1) + " из " + n)}</span>
+      </div>
+      <div class="dots" aria-hidden="true">${dots}</div>
+      <h2>${title}</h2>
+      ${body}
+      <div class="actions">
+        <button class="btn" data-act="prev" ${p === 0 ? "disabled" : ""}>← Назад</button>
+        ${last
+          ? `<button class="btn primary" data-act="startquiz">Пройти тест</button>`
+          : `<button class="btn primary" data-act="next">Дальше →</button>`}
+      </div>
+    </div>`;
+}
+
+/* ---------------- Тест (модуль или экзамен) ---------------- */
+function viewQuiz(src, kind) {
+  const q = state.quiz, total = src.quiz.length;
+  const ratio = src.ratio || PASS_RATIO;
+  const head = kind === "exam" ? "Итоговый экзамен" : `Тест · ${state.m + 1}. ${esc(src.title)}`;
+  if (q.done) {
+    const passed = q.score >= Math.ceil(total * ratio);
+    const hasNext = kind === "lesson" && state.m < LESSONS.length - 1;
+    let actions;
+    if (kind === "exam") {
+      actions = passed
+        ? `<button class="btn primary" data-act="home">К модулям</button>`
+        : `<button class="btn" data-act="home">К модулям</button><button class="btn primary" data-act="startexam">Пересдать экзамен</button>`;
+    } else {
+      actions = passed
+        ? `<button class="btn" data-act="home">К модулям</button>${hasNext ? `<button class="btn primary" data-act="nextmodule">Следующий модуль →</button>` : `<button class="btn primary" data-act="exam">К экзамену</button>`}`
+        : `<button class="btn" data-act="reread">Перечитать</button><button class="btn primary" data-act="startquiz">Пересдать тест</button>`;
+    }
+    return `
+      <div class="card">
+        <div class="crumb"><span>${head}</span></div>
+        <div class="score">${q.score} / ${total}</div>
+        <p class="verdict ${passed ? "good" : "bad"}">${passed
+          ? (kind === "exam" ? "Экзамен сдан. Вы прошли курс." : "Модуль зачтён.")
+          : (kind === "exam" ? "Экзамен не сдан. Для зачёта нужно " + Math.ceil(total * ratio) + " верных ответов. Повторите модули, где ошиблись." : "Модуль пока не зачтён. Перечитайте материал и попробуйте снова.")}</p>
+        <div class="actions">${actions}</div>
+      </div>`;
+  }
+  const [question, options, correct, explanation] = src.quiz[q.i];
+  const answered = q.answered !== null;
+  const opts = options.map((o, j) => {
+    let cls = "opt";
+    if (answered) { if (j === correct) cls += " right"; else if (j === q.answered) cls += " wrong"; }
+    return `<button class="${cls}" data-act="answer" data-j="${j}" ${answered ? "disabled" : ""}>${esc(o)}</button>`;
+  }).join("");
+  let fb = "";
+  if (answered) {
+    const ok = q.answered === correct;
+    fb = `<p class="verdict ${ok ? "good" : "bad"}">${ok ? "Верно." : "Неверно."}</p><p>${esc(explanation)}</p>
+      <div class="actions"><span></span><button class="btn primary" data-act="nextq">${q.i < total - 1 ? "Следующий вопрос →" : "Результат"}</button></div>`;
+  }
+  return `
+    <div class="card">
+      <div class="crumb"><span>${head}</span><span>Вопрос ${q.i + 1} из ${total}</span></div>
+      <h2 style="font-size:1.2rem">${esc(question)}</h2>
+      <div class="opts">${opts}</div>
+      ${fb}
+    </div>`;
+}
+
+function viewExam() {
+  if (state.quiz) return viewQuiz(EXAM, "exam");
+  const ex = progress.exam;
+  const need = Math.ceil(EXAM.quiz.length * EXAM.ratio);
+  return `
+    <section style="display:flex;flex-direction:column;gap:12px">
+      <h1>Итоговый экзамен</h1>
+      <p class="lead">${EXAM.quiz.length} вопросов по всему курсу. Для зачёта нужно ${need} верных ответов. Пересдавать можно сколько угодно.</p>
+    </section>
+    <div class="card">
+      ${ex ? `<p>Лучший результат: <b>${ex.score} из ${ex.total}</b> ${ex.passed ? `<span class="badge">Сдан</span>` : ""}</p>` : `<p class="note">Вы ещё не сдавали экзамен.</p>`}
+      <div class="actions"><span></span><button class="btn primary" data-act="startexam">${ex ? "Пересдать" : "Начать экзамен"}</button></div>
+    </div>`;
+}
+
+/* ---------------- Глоссарий ---------------- */
+function viewGlossary() {
+  const f = state.filter.trim().toLowerCase();
+  const items = Object.entries(GLOSS).filter(([k, v]) => !f || k.toLowerCase().includes(f) || v.toLowerCase().includes(f));
+  const list = items.length
+    ? items.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")
+    : `<p class="lead" style="padding-top:12px">Ничего не найдено. Попробуйте другое слово.</p>`;
+  return `
+    <section style="display:flex;flex-direction:column;gap:12px">
+      <h1>Глоссарий</h1>
+      <input id="gsearch" class="search" type="search" placeholder="Найти термин" value="${esc(state.filter)}" autocomplete="off">
+    </section>
+    <dl class="gloss">${list}</dl>`;
+}
+
+/* ---------------- Калькулятор ---------------- */
+function viewCalc() {
+  return `
+    <section style="display:flex;flex-direction:column;gap:12px">
+      <h1>Калькулятор связки</h1>
+      <p class="lead">Введите цену покупки и продажи USDT и комиссии. В полях стоят примерные значения, замените их своими.</p>
+    </section>
+    <div class="card">
+      <div class="calc-grid">
+        <div class="field"><label for="c-buy">Цена покупки</label><input id="c-buy" inputmode="decimal" value="95"></div>
+        <div class="field"><label for="c-sell">Цена продажи</label><input id="c-sell" inputmode="decimal" value="97"></div>
+        <div class="field"><label for="c-fb">Комиссия покупки, %</label><input id="c-fb" inputmode="decimal" value="0.5"></div>
+        <div class="field"><label for="c-fs">Комиссия продажи, %</label><input id="c-fs" inputmode="decimal" value="0.3"></div>
+        <div class="field"><label for="c-sum">Оборот (в валюте покупки)</label><input id="c-sum" inputmode="decimal" value="100000"></div>
+      </div>
+      <div class="result" id="c-out" aria-live="polite"></div>
+      <p class="formula">Прибыль % = Продажа × (1 − комиссия продажи) / (Покупка × (1 + комиссия покупки)) − 1. Расчёт не учитывает лимиты, скорость, переводы между кошельками и налоги.</p>
+    </div>`;
+}
+
+function updateCalc() {
+  const v = id => parseFloat(String(document.getElementById(id).value).replace(",", "."));
+  const buy = v("c-buy"), sell = v("c-sell"), fb = v("c-fb") || 0, fs = v("c-fs") || 0, sum = v("c-sum") || 0;
+  const out = document.getElementById("c-out");
+  if (!(buy > 0) || !(sell > 0) || fs >= 100) { out.innerHTML = "<small>Введите цены покупки и продажи больше нуля и комиссию продажи меньше 100 %.</small>"; return; }
+  const profit = sell * (1 - fs / 100) / (buy * (1 + fb / 100)) * 100 - 100;
+  const abs = sum * profit / 100;
+  const be = buy * (1 + fb / 100) / (1 - fs / 100);
+  out.innerHTML = `<small>Прибыль на оборот</small>
+    <div class="big ${profit < 0 ? "neg" : ""}">${profit > 0 ? "+" : ""}${fmt(profit, 2)} %</div>
+    <small>На обороте ${fmt(sum, 0)}: ${abs > 0 ? "+" : ""}${fmt(abs, 2)}</small>
+    <small>Безубыточная цена продажи: ${fmt(be, 2)}</small>`;
+}
+
+/* ---------------- Журнал сделок ---------------- */
+function todayStr() {
+  const d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function viewJournal() {
+  const j = progress.journal;
+  const totalRes = j.reduce((s, e) => s + (e.result || 0), 0);
+  const entries = j.length ? j.slice().reverse().map(e => `
+    <div class="entry">
+      <div class="meta">
+        <b>${esc(e.side)} ${fmt(e.usdt, 2)} USDT по ${fmt(e.price, 2)}</b>
+        <small>${esc(e.date)}${e.bank ? " · " + esc(e.bank) : ""}${e.note ? " · " + esc(e.note) : ""}</small>
+      </div>
+      <div class="side">
+        <span class="${e.result > 0 ? "pos" : e.result < 0 ? "neg" : ""}">${e.result ? (e.result > 0 ? "+" : "") + fmt(e.result, 2) : "—"}</span>
+        ${state.confirm === "del-" + e.id
+          ? `<button class="linkbtn" data-act="del-yes" data-id="${e.id}">Точно удалить?</button>`
+          : `<button class="linkbtn" data-act="del" data-id="${e.id}">Удалить</button>`}
+      </div>
+    </div>`).join("") : `<p class="note">Записей пока нет. Добавьте первую сделку выше: журнал пригодится для споров, вопросов банка и расчёта налогов.</p>`;
+  return `
+    <section style="display:flex;flex-direction:column;gap:12px">
+      <h1>Журнал сделок</h1>
+      <p class="lead">Записывайте каждую операцию: дата, сумма, курс, банк, результат. Записи хранятся только в этом браузере, поэтому периодически копируйте их в CSV.</p>
+    </section>
+    <div class="card">
+      <div class="form-grid">
+        <div class="field"><label for="j-date">Дата</label><input id="j-date" type="date" value="${todayStr()}"></div>
+        <div class="field"><label for="j-side">Операция</label><select id="j-side"><option>Покупка</option><option>Продажа</option></select></div>
+        <div class="field"><label for="j-usdt">Сумма, USDT</label><input id="j-usdt" inputmode="decimal" placeholder="например, 50"></div>
+        <div class="field"><label for="j-price">Курс, ₽ за USDT</label><input id="j-price" inputmode="decimal" placeholder="например, 95,5"></div>
+        <div class="field"><label for="j-bank">Банк</label><input id="j-bank" placeholder="например, Сбербанк"></div>
+        <div class="field"><label for="j-res">Результат, ₽ (необязательно)</label><input id="j-res" inputmode="decimal" placeholder="например, 120 или -30"></div>
+        <div class="field wide"><label for="j-note">Заметка</label><input id="j-note" placeholder="контрагент, номер ордера, что пошло не так"></div>
+      </div>
+      <div class="actions"><span class="note" id="j-msg">${esc(state.jmsg)}</span><button class="btn primary" data-act="jadd">Добавить запись</button></div>
+    </div>
+    <div class="summary">
+      <div><small>Записей</small><b>${j.length}</b></div>
+      <div><small>Итог по результату, ₽</small><b class="${totalRes > 0 ? "pos" : totalRes < 0 ? "neg" : ""}">${totalRes > 0 ? "+" : ""}${fmt(totalRes, 2)}</b></div>
+      <div><small>Экспорт</small><button class="linkbtn" data-act="csv" ${j.length ? "" : "disabled"}>Скопировать CSV</button></div>
+    </div>
+    ${state.csv !== null ? `<div class="field"><label for="j-csv">Выделите и скопируйте текст</label><textarea id="j-csv" rows="6" readonly>${esc(state.csv)}</textarea></div>` : ""}
+    <div class="entries">${entries}</div>`;
+}
+function journalCsv() {
+  const q = s => '"' + String(s || "").replace(/"/g, '""') + '"';
+  const head = ["Дата", "Операция", "USDT", "Курс", "Банк", "Результат", "Заметка"].join(";");
+  return [head].concat(progress.journal.map(e => [e.date, e.side, e.usdt, e.price, q(e.bank), e.result || "", q(e.note)].join(";"))).join("\n");
+}
+function addEntry() {
+  const g = id => document.getElementById(id).value.trim();
+  const num = s => parseFloat(String(s).replace(",", "."));
+  const usdt = num(g("j-usdt")), price = num(g("j-price"));
+  const resRaw = g("j-res");
+  if (!(usdt > 0) || !(price > 0)) {
+    state.jmsg = "Введите сумму и курс больше нуля.";
+    document.getElementById("j-msg").textContent = state.jmsg;
+    return;
+  }
+  const res = resRaw === "" ? 0 : num(resRaw);
+  progress.journal.push({
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    date: g("j-date") || todayStr(), side: g("j-side"), usdt, price,
+    bank: g("j-bank"), result: isNaN(res) ? 0 : res, note: g("j-note")
+  });
+  saveProgress();
+  state.jmsg = "Запись добавлена.";
+  render();
+}
+
+/* ---------------- Отрисовка и события ---------------- */
+function render() {
+  setNav();
+  app.innerHTML = { home: viewHome, lesson: viewLesson, glossary: viewGlossary, calc: viewCalc, journal: viewJournal, exam: viewExam }[state.view]();
+  if (state.view === "calc") updateCalc();
+}
+
+function currentSource() { return state.view === "exam" ? EXAM : LESSONS[state.m]; }
+function finishQuiz() {
+  const src = currentSource(), q = state.quiz, total = src.quiz.length;
+  const passed = q.score >= Math.ceil(total * (src.ratio || PASS_RATIO));
+  q.done = true;
+  const key = state.view === "exam" ? "exam" : null;
+  const prev = key ? progress.exam : progress.mods[state.m];
+  const rec = {
+    score: prev ? Math.max(prev.score, q.score) : q.score,
+    total,
+    passed: !!(passed || (prev && prev.passed))
+  };
+  if (key) progress.exam = rec; else progress.mods[state.m] = rec;
+  saveProgress();
+}
+function startQuiz() { state.quiz = { i: 0, score: 0, answered: null, done: false }; render(); window.scrollTo(0, 0); }
+
+app.addEventListener("click", e => {
+  const t = e.target.closest("[data-act]");
+  if (!t || t.disabled) return;
+  const src = currentSource();
+  switch (t.dataset.act) {
+    case "open": go("lesson-" + t.dataset.m); break;
+    case "home": go("home"); break;
+    case "exam": go("exam"); break;
+    case "tocalc": go("calc"); break;
+    case "next": state.p++; render(); window.scrollTo(0, 0); break;
+    case "prev": state.p--; render(); window.scrollTo(0, 0); break;
+    case "reread": state.quiz = null; state.p = 0; render(); window.scrollTo(0, 0); break;
+    case "startquiz": case "startexam": startQuiz(); break;
+    case "answer": {
+      const j = +t.dataset.j;
+      state.quiz.answered = j;
+      if (j === src.quiz[state.quiz.i][2]) state.quiz.score++;
+      render(); break;
+    }
+    case "nextq": {
+      const q = state.quiz;
+      if (q.i < src.quiz.length - 1) { q.i++; q.answered = null; } else finishQuiz();
+      render(); window.scrollTo(0, 0); break;
+    }
+    case "nextmodule": go("lesson-" + (state.m + 1)); break;
+    case "reset": state.confirm = "reset"; render(); break;
+    case "reset-no": state.confirm = null; render(); break;
+    case "reset-yes":
+      progress = { mods: {}, tasks: {}, journal: [] }; saveProgress(); state.confirm = null; render(); break;
+    case "jadd": addEntry(); break;
+    case "del": state.confirm = "del-" + t.dataset.id; render(); break;
+    case "del-yes":
+      progress.journal = progress.journal.filter(x => x.id !== t.dataset.id); saveProgress(); state.confirm = null; render(); break;
+    case "csv": {
+      const text = journalCsv();
+      state.csv = text;
+      render();
+      try {
+        navigator.clipboard.writeText(text).then(() => {
+          const ta = document.getElementById("j-csv"); if (ta) ta.previousElementSibling.textContent = "Скопировано. Если не вставляется, выделите текст вручную.";
+        }).catch(() => {});
+      } catch (err) {}
+      const ta = document.getElementById("j-csv"); if (ta) { try { ta.focus(); ta.select(); } catch (err) {} }
+      break;
+    }
+  }
+});
+
+app.addEventListener("change", e => {
+  if (e.target.dataset && e.target.dataset.task !== undefined) {
+    const i = +e.target.dataset.task, m = state.m;
+    const arr = progress.tasks[m] || (progress.tasks[m] = []);
+    arr[i] = e.target.checked;
+    e.target.closest(".task").classList.toggle("done", e.target.checked);
+    saveProgress();
+  }
+});
+
+app.addEventListener("input", e => {
+  if (e.target.id === "gsearch") {
+    state.filter = e.target.value;
+    const pos = e.target.selectionStart;
+    render();
+    const el = document.getElementById("gsearch");
+    el.focus(); try { el.setSelectionRange(pos, pos); } catch (err) {}
+  } else if (e.target.closest(".calc-grid")) updateCalc();
+});
+
+route();
+
+</script>
