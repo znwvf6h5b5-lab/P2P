@@ -533,7 +533,7 @@ function viewJournal() {
   const entries = j.length ? j.slice().reverse().map(e => {
     const r = calc.rows.get(e);
     return `
-    <div class="entry">
+    <div class="entry ${e.side === "Покупка" ? "is-buy" : "is-sell"}">
       <div class="meta">
         <b>${esc(e.side)} ${fmt(e.usdt, 2)} USDT по ${fmt(e.price, 2)}</b>
         <small>${esc(e.date)}${e.fee ? " · комиссия " + fmt(e.fee, 2) + " %" : ""}${e.bank ? " · " + esc(e.bank) : ""}${e.note ? " · " + esc(e.note) : ""}</small>
