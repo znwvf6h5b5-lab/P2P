@@ -803,6 +803,13 @@ function viewGlossary() {
     <dl class="gloss">${list}</dl>`;
 }
 
+// "100 000" и "95,5" — обычный ввод; мусор вроде "95abc" даёт NaN, пустая строка тоже
+function parseNum(s) {
+  const t = String(s).replace(/\s/g, "").replace(",", ".").replace("\u2212", "-");
+  const n = t === "" ? NaN : Number(t);
+  return Number.isFinite(n) ? n : NaN;
+}
+
 /* ---------------- Калькулятор ---------------- */
 function viewCalc() {
   return `
@@ -824,9 +831,11 @@ function viewCalc() {
 }
 
 function updateCalc() {
-  const v = id => parseFloat(String(document.getElementById(id).value).replace(",", "."));
-  const buy = v("c-buy"), sell = v("c-sell"), fb = v("c-fb") || 0, fs = v("c-fs") || 0, sum = v("c-sum") || 0;
+  const v = id => parseNum(document.getElementById(id).value);
+  const opt = id => document.getElementById(id).value.trim() === "" ? 0 : v(id);
+  const buy = v("c-buy"), sell = v("c-sell"), fb = opt("c-fb"), fs = opt("c-fs"), sum = opt("c-sum");
   const out = document.getElementById("c-out");
+  if (isNaN(fb) || isNaN(fs) || isNaN(sum) || fb < 0 || fs < 0 || sum < 0) { out.innerHTML = "<small>Комиссии и оборот должны быть числами не меньше нуля.</small>"; return; }
   if (!(buy > 0) || !(sell > 0) || fs >= 100) { out.innerHTML = "<small>Введите цены покупки и продажи больше нуля и комиссию продажи меньше 100 %.</small>"; return; }
   const profit = sell * (1 - fs / 100) / (buy * (1 + fb / 100)) * 100 - 100;
   const abs = sum * profit / 100;
@@ -885,24 +894,30 @@ function viewJournal() {
 }
 function journalCsv() {
   const q = s => '"' + String(s || "").replace(/"/g, '""') + '"';
+  // разделитель ";" — значит, дробная часть через запятую, как ждёт русский Excel
+  const d = n => String(n).replace(".", ",");
   const head = ["Дата", "Операция", "USDT", "Курс", "Банк", "Результат", "Заметка"].join(";");
-  return [head].concat(progress.journal.map(e => [e.date, e.side, e.usdt, e.price, q(e.bank), e.result || "", q(e.note)].join(";"))).join("\n");
+  return [head].concat(progress.journal.map(e => [e.date, e.side, d(e.usdt), d(e.price), q(e.bank), e.result ? d(e.result) : "", q(e.note)].join(";"))).join("\n");
 }
 function addEntry() {
   const g = id => document.getElementById(id).value.trim();
-  const num = s => parseFloat(String(s).replace(",", "."));
-  const usdt = num(g("j-usdt")), price = num(g("j-price"));
+  const usdt = parseNum(g("j-usdt")), price = parseNum(g("j-price"));
   const resRaw = g("j-res");
   if (!(usdt > 0) || !(price > 0)) {
     state.jmsg = "Введите сумму и курс больше нуля.";
     document.getElementById("j-msg").textContent = state.jmsg;
     return;
   }
-  const res = resRaw === "" ? 0 : num(resRaw);
+  const res = resRaw === "" ? 0 : parseNum(resRaw);
+  if (isNaN(res)) {
+    state.jmsg = "Результат должен быть числом. Можно оставить поле пустым.";
+    document.getElementById("j-msg").textContent = state.jmsg;
+    return;
+  }
   progress.journal.push({
     id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
     date: g("j-date") || todayStr(), side: g("j-side"), usdt, price,
-    bank: g("j-bank"), result: isNaN(res) ? 0 : res, note: g("j-note")
+    bank: g("j-bank"), result: res, note: g("j-note")
   });
   saveProgress();
   state.jmsg = "Запись добавлена.";
