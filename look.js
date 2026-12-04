@@ -1,9 +1,9 @@
 // Стиль и яркость. Подключается в <head>, чтобы страница не мигала при загрузке.
 const LOOK = (() => {
   const KEY = "p2p-course-look";
-  const styles = [["mint", "Мята", "Спокойный зелёный, как был"], ["ocean", "Океан", "Синий, мягкие скругления"], ["paper", "Книга", "Тёплый фон и шрифт с засечками"], ["terminal", "Биржа", "Строгий, жёлтый акцент"]];
+  const styles = [["mint", "Мята", "Спокойный зелёный"], ["ocean", "Океан", "Синий, мягкие скругления"], ["paper", "Книга", "Тёплый фон и шрифт с засечками"], ["terminal", "Биржа", "Строгий, жёлтый акцент"]];
   const modes = [["auto", "Как в системе"], ["light", "Светлая"], ["dark", "Тёмная"]];
-  let value = { style: "mint", mode: "dark" };
+  let value = { style: "terminal", mode: "dark" };
   try { value = { ...value, ...JSON.parse(localStorage.getItem(KEY)) }; } catch (e) {}
   const media = window.matchMedia("(prefers-color-scheme: dark)");
   function apply() {
