@@ -610,6 +610,11 @@ function parseCsv(text) {
   if (cell || row.length) { row.push(cell.replace(/\r$/, "")); rows.push(row); }
   return rows.filter(r => r.some(x => x.trim() !== ""));
 }
+// отсекает и неверный формат, и несуществующие даты вроде 2026-02-30
+function isDate(s) {
+  const d = new Date(s + "T00:00:00Z");
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(d) && d.toISOString().slice(0, 10) === s;
+}
 function importCsv(text) {
   const rows = parseCsv(text), head = (rows.shift() || []).map(h => h.trim());
   if (!["Дата", "Операция", "USDT", "Курс"].every(h => head.includes(h))) return "Это не похоже на CSV журнала: нет нужных столбцов.";
@@ -625,7 +630,7 @@ function importCsv(text) {
     const usdt = parseNum(g("USDT")), price = parseNum(g("Курс")), side = g("Операция");
     const fee = g("Комиссия, %") === "" ? 0 : parseNum(g("Комиссия, %"));
     const result = g("Результат") === "" ? null : parseNum(g("Результат"));
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !["Покупка", "Продажа"].includes(side) || !(usdt > 0) || !(price > 0) || !(fee >= 0 && fee < 100) || Number.isNaN(result)) { bad++; return; }
+    if (!isDate(date) || !["Покупка", "Продажа"].includes(side) || !(usdt > 0) || !(price > 0) || !(fee >= 0 && fee < 100) || Number.isNaN(result)) { bad++; return; }
     const e = { id: newId(), date, side, usdt, price, fee, bank: txt("Банк"), result, note: txt("Заметка") };
     if (have.get(key(e)) > 0) { have.set(key(e), have.get(key(e)) - 1); dup++; return; }
     progress.journal.push(e); added++;
@@ -655,13 +660,17 @@ function addEntry() {
   progress.journal.push({ id: newId(), date: g("j-date") || todayStr(), side: g("j-side"), usdt, price, fee, bank: g("j-bank"), result, note: g("j-note") });
   saveProgress();
   state.jmsg = "Запись добавлена.";
+  app.innerHTML = ""; // запись сохранена, форма должна очиститься
   render();
 }
 
 /* ---------------- Отрисовка и события ---------------- */
 function render() {
   setNav();
+  // не теряем набранную, но ещё не добавленную запись журнала при перерисовке
+  const draft = [...app.querySelectorAll(".form-grid [id]")].map(el => [el.id, el.value]);
   app.innerHTML = { home: viewHome, lesson: viewLesson, glossary: viewGlossary, calc: viewCalc, journal: viewJournal, exam: viewExam, trainer: viewTrainer, look: viewLook }[state.view]();
+  draft.forEach(([id, value]) => { const el = document.getElementById(id); if (el) el.value = value; });
   if (state.view === "calc") updateCalc();
 }
 
