@@ -433,3 +433,13 @@ nav a i, nav a .short { display: none; }
 :root[data-style="terminal"] .summary b { font-size: 1rem; overflow-wrap: anywhere; }
 :root[data-style="terminal"] .entry .side :is(small, button) { font-family: var(--font-body); font-size: .82rem; }
 :root[data-style="terminal"] :is(h1, h2, h3, .brand, .group-title) { font-family: var(--font-body); }
+
+/* ---------- Журнал: предупреждения и итоги по годам ---------- */
+.entry .meta small.warn { color: var(--bad); }
+.year { display: flex; flex-direction: column; gap: 4px; padding-top: 10px; border-top: 1px solid var(--line); }
+.field select { max-width: 100%; }
+/* крупные суммы не должны переноситься посреди числа */
+:root .summary { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+:root .summary b { white-space: nowrap; overflow-wrap: normal; }
+:root[data-style="terminal"] .summary { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+:root[data-style="terminal"] .summary b { overflow-wrap: normal; }

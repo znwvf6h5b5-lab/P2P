@@ -252,11 +252,15 @@ function route() {
   if (lm && LESSONS[+lm[1]]) state = { ...state, view: "lesson", m: +lm[1], p: savedPage(+lm[1]), quiz: null };
   else if (h === "glossary") state = { ...state, view: "glossary" };
   else if (h === "calc") state = { ...state, view: "calc" };
-  else if (h === "journal") state = { ...state, view: "journal", confirm: null, csv: null, jmsg: "" };
+  else if (h === "journal") state = { ...state, view: "journal", confirm: null, csv: null, jmsg: "", edit: null };
   else if (h === "trainer") state = { ...state, view: "trainer", trainer: null };
   else if (h === "look") state = { ...state, view: "look" };
   else if (h === "exam") state = { ...state, view: "exam", quiz: null };
-  else state = { ...state, view: "home", confirm: null };
+  else if (h === "review") state = { ...state, ...reviewState(), quiz: null };
+  else state = { ...state, view: "home", confirm: null, backup: null, bmsg: "" };
+  stopTimer();
+  app.innerHTML = ""; // при переходе черновики форм не переносятся
+  if (state.view === "review") return startQuiz();
   render();
   window.scrollTo(0, 0);
 }
@@ -264,7 +268,7 @@ function go(hash) { if (location.hash === "#" + hash) route(); else location.has
 window.addEventListener("hashchange", route);
 
 function setNav() {
-  const cur = state.view === "lesson" ? "home" : state.view;
+  const cur = state.view === "lesson" || state.view === "review" ? "home" : state.view;
   document.querySelectorAll("[data-nav]").forEach(a => {
     if (a.dataset.nav === cur) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   });
@@ -303,12 +307,16 @@ function viewHome() {
       <div class="ring" style="--p:${pct}%" role="img" aria-label="Пройдено ${done} из ${total} модулей"><div><b>${done}/${total}</b><small>модулей</small></div></div>
     </section>
     ${cta}
+    ${reviewCard()}
+    <input id="lsearch" class="search" type="search" placeholder="Поиск по урокам" aria-label="Поиск по урокам" value="${esc(state.search || "")}" autocomplete="off">
+    <div id="lresults" class="stackv">${searchResults()}</div>
     <ul class="modules">${rows}
       <li class="group-title" role="presentation">Финал</li>
       <li><button class="module ${ex && ex.passed ? "done" : ""}" data-act="exam">
         <span class="num">${ex && ex.passed ? "✓" : "★"}</span><span class="ttl">Итоговый экзамен</span><span class="st">${exSt}</span><span class="chev" aria-hidden="true">›</span></button></li>
     </ul>
     <p class="notice">Материалы образовательные и не являются финансовой, юридической или налоговой консультацией. Криптовалюты и P2P связаны с рисками потери средств. Условия бирж и законы меняются, проверяйте актуальную информацию. Прогресс и журнал хранятся только в этом браузере.</p>
+    ${backupCard()}
     <div class="reset">
       ${state.confirm === "reset"
         ? `<button class="btn" data-act="reset-yes">Точно сбросить прогресс и журнал?</button> <button class="btn" data-act="reset-no">Отмена</button>`
@@ -361,7 +369,12 @@ function viewLesson() {
 function viewQuiz(src, kind) {
   const q = state.quiz, total = src.quiz.length;
   const ratio = src.ratio || PASS_RATIO;
-  const head = kind === "exam" ? "Итоговый экзамен" : `Тест · ${state.m + 1}. ${esc(src.title)}`;
+  const head = kind === "review" ? "Повторение ошибок" : kind === "exam" ? "Итоговый экзамен" : `Тест · ${state.m + 1}. ${esc(src.title)}`;
+  if (q.done && kind === "review") return `
+      <div class="card"><div class="crumb"><span>${head}</span></div><div class="score">${q.score} / ${total}</div>
+        <p>Верные ответы вернутся позже, ошибки — уже завтра.</p>
+        <div class="actions"><span></span><button class="btn primary" data-act="home">К модулям</button></div></div>
+      ${mistakesHTML(src, kind)}`;
   if (q.done) {
     const passed = q.score >= Math.ceil(total * ratio);
     const hasNext = kind === "lesson" && state.m < LESSONS.length - 1;
@@ -459,52 +472,89 @@ function parseNum(s) {
 }
 
 /* ---------------- Калькулятор ---------------- */
+// [ключ, подпись, значение по умолчанию]
+const CALC_FIELDS = [
+  ["buy", "Цена покупки", "95"], ["sell", "Цена продажи", "97"],
+  ["fb", "Комиссия покупки, %", "0.5"], ["fs", "Комиссия продажи, %", "0.3"],
+  ["sum", "Оборот за круг (в валюте покупки)", "100000"], ["fix", "Фиксированные расходы за круг", "0"],
+  ["rounds", "Кругов в день", "1"],
+];
+function calcValues() {
+  if (!state.calc) state.calc = Object.fromEntries(CALC_FIELDS.map(([k, , def]) => [k, def]));
+  return state.calc;
+}
 function viewCalc() {
+  const values = calcValues(), saved = progress.calcs || [];
   return `
     <section style="display:flex;flex-direction:column;gap:12px">
       <h1>Калькулятор связки</h1>
-      <p class="lead">Введите цену покупки и продажи USDT и комиссии. В полях стоят примерные значения, замените их своими.</p>
+      <p class="lead">Введите цену покупки и продажи USDT и расходы. В полях стоят примерные значения, замените их своими.</p>
     </section>
     <div class="card">
       <div class="calc-grid">
-        <div class="field"><label for="c-buy">Цена покупки</label><input id="c-buy" inputmode="decimal" value="95"></div>
-        <div class="field"><label for="c-sell">Цена продажи</label><input id="c-sell" inputmode="decimal" value="97"></div>
-        <div class="field"><label for="c-fb">Комиссия покупки, %</label><input id="c-fb" inputmode="decimal" value="0.5"></div>
-        <div class="field"><label for="c-fs">Комиссия продажи, %</label><input id="c-fs" inputmode="decimal" value="0.3"></div>
-        <div class="field"><label for="c-sum">Оборот (в валюте покупки)</label><input id="c-sum" inputmode="decimal" value="100000"></div>
+        ${CALC_FIELDS.map(([k, label]) => `<div class="field"><label for="c-${k}">${label}</label><input id="c-${k}" data-calc="${k}" inputmode="decimal" value="${esc(values[k])}"></div>`).join("")}
       </div>
       <div class="result" id="c-out" aria-live="polite"></div>
-      <p class="formula">Прибыль % = Продажа × (1 − комиссия продажи) / (Покупка × (1 + комиссия покупки)) − 1. Расчёт не учитывает лимиты, скорость, переводы между кошельками и налоги.</p>
+      <p class="formula">Прибыль за круг = Оборот × (Продажа × (1 − комиссия продажи) / (Покупка × (1 + комиссия покупки)) − 1) − фиксированные расходы. Итог за день предполагает одинаковые круги на одну и ту же сумму. Расчёт не учитывает лимиты, скорость и налоги.</p>
+    </div>
+    <div class="card"><h2>Мои связки</h2>
+      <div class="field"><label for="c-name">Название</label><input id="c-name" maxlength="60" placeholder="например, банк А → банк Б"></div>
+      <div class="actions"><span class="note" aria-live="polite">${esc(state.cmsg || "")}</span><button class="btn primary" data-act="csave">Сохранить связку</button></div>
+      ${saved.map(c => `<div class="entry"><div class="meta"><b>${esc(c.name)}</b><small>покупка ${esc(c.values.buy)} · продажа ${esc(c.values.sell)} · оборот ${esc(c.values.sum)}</small></div>
+        <div class="side"><button class="linkbtn" data-act="cload" data-id="${esc(c.id)}">Открыть</button>
+        <button class="linkbtn" data-act="cdel" data-id="${esc(c.id)}">${state.confirm === "calc-" + c.id ? "Точно удалить?" : "Удалить"}</button></div></div>`).join("")}
     </div>`;
 }
-
+function calcResult(values) {
+  const req = k => parseNum(values[k]);
+  const opt = (k, def) => String(values[k]).trim() === "" ? def : req(k);
+  const buy = req("buy"), sell = req("sell"), fb = opt("fb", 0), fs = opt("fs", 0), sum = opt("sum", 0), fix = opt("fix", 0), rounds = opt("rounds", 1);
+  if (![fb, fs, sum, fix, rounds].every(x => x >= 0)) return { error: "Комиссии, оборот, расходы и число кругов должны быть числами не меньше нуля." };
+  if (!(buy > 0) || !(sell > 0) || fs >= 100) return { error: "Введите цены покупки и продажи больше нуля и комиссию продажи меньше 100 %." };
+  const gross = sell * (1 - fs / 100) / (buy * (1 + fb / 100)) - 1;
+  const round = sum > 0 ? sum * gross - fix : 0;
+  return {
+    sum, rounds, round, day: round * rounds,
+    pct: (sum > 0 ? round / sum : gross) * 100,
+    breakEven: buy * (1 + fb / 100) / (1 - fs / 100) * (sum > 0 ? 1 + fix / sum : 1),
+  };
+}
 function updateCalc() {
-  const v = id => parseNum(document.getElementById(id).value);
-  const opt = id => document.getElementById(id).value.trim() === "" ? 0 : v(id);
-  const buy = v("c-buy"), sell = v("c-sell"), fb = opt("c-fb"), fs = opt("c-fs"), sum = opt("c-sum");
-  const out = document.getElementById("c-out");
-  if (isNaN(fb) || isNaN(fs) || isNaN(sum) || fb < 0 || fs < 0 || sum < 0) { out.innerHTML = "<small>Комиссии и оборот должны быть числами не меньше нуля.</small>"; return; }
-  if (!(buy > 0) || !(sell > 0) || fs >= 100) { out.innerHTML = "<small>Введите цены покупки и продажи больше нуля и комиссию продажи меньше 100 %.</small>"; return; }
-  const profit = sell * (1 - fs / 100) / (buy * (1 + fb / 100)) * 100 - 100;
-  const abs = sum * profit / 100;
-  const be = buy * (1 + fb / 100) / (1 - fs / 100);
-  out.innerHTML = `<small>Прибыль на оборот</small>
-    <div class="big ${profit < 0 ? "neg" : ""}">${profit > 0 ? "+" : ""}${fmt(profit, 2)} %</div>
-    <small>На обороте ${fmt(sum, 0)}: ${abs > 0 ? "+" : ""}${fmt(abs, 2)}</small>
-    <small>Безубыточная цена продажи: ${fmt(be, 2)}</small>`;
+  const r = calcResult(calcValues()), out = document.getElementById("c-out");
+  if (r.error) { out.innerHTML = `<small>${r.error}</small>`; return; }
+  out.innerHTML = `<small>Прибыль на оборот${r.sum > 0 ? " с учётом всех расходов" : ""}</small>
+    <div class="big ${r.pct < 0 ? "neg" : ""}">${signed(r.pct)} %</div>
+    ${r.sum > 0 ? `<small>За круг на ${fmt(r.sum, 0)}: ${signed(r.round)}</small><small>За день (кругов: ${r.rounds.toLocaleString("ru-RU")}): ${signed(r.day)}</small>` : `<small>Укажите оборот, чтобы увидеть сумму и учесть фиксированные расходы.</small>`}
+    <small>Безубыточная цена продажи: ${fmt(r.breakEven, 2)}</small>`;
+}
+function saveCalc() {
+  const name = document.getElementById("c-name").value.trim();
+  if (!name) state.cmsg = "Введите название связки.";
+  else if (calcResult(calcValues()).error) state.cmsg = "Сначала исправьте значения в полях.";
+  else {
+    const list = progress.calcs || (progress.calcs = []);
+    const same = list.find(c => c.name === name);
+    if (same) same.values = { ...calcValues() };
+    else list.push({ id: newId(), name, values: { ...calcValues() } });
+    saveProgress();
+    state.cmsg = same ? "Связка обновлена." : "Связка сохранена.";
+    document.getElementById("c-name").value = "";
+  }
+  render();
 }
 
 /* ---------------- Журнал сделок ---------------- */
-function todayStr() {
-  const d = new Date();
+function dateStr(d) {
   return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 }
+function todayStr() { return dateStr(new Date()); }
+const ruDate = s => String(s || "").split("-").reverse().join(".");
 // Результат продажи считается по FIFO: первыми списываются самые ранние покупки
 function journalCalc(journal) {
   const lots = [], out = new Map();
   journal.map((e, n) => ({ e, n })).sort((a, b) => a.e.date.localeCompare(b.e.date) || a.n - b.n).forEach(({ e }) => {
     const fee = (e.fee || 0) / 100;
-    let auto = null, short = false;
+    let auto = null, short = false, missing = 0;
     if (e.side === "Покупка") lots.push({ qty: e.usdt, cost: e.price * (1 + fee) });
     else {
       let left = e.usdt, cost = 0;
@@ -513,10 +563,10 @@ function journalCalc(journal) {
         cost += take * lots[0].cost; left -= take; lots[0].qty -= take;
         if (lots[0].qty <= 1e-9) lots.shift();
       }
-      if (left > 1e-9) short = true; else auto = Math.round((e.usdt * e.price * (1 - fee) - cost) * 100) / 100;
+      if (left > 1e-9) { short = true; missing = left; } else auto = Math.round((e.usdt * e.price * (1 - fee) - cost) * 100) / 100;
     }
     const manual = manualResult(e);
-    out.set(e, { value: manual !== null ? manual : auto, auto, manual: manual !== null, short: short && manual === null });
+    out.set(e, { value: manual !== null ? manual : auto, auto, manual: manual !== null, short: short && manual === null, missing });
   });
   return { rows: out, left: lots.reduce((s, l) => s + l.qty, 0) };
 }
@@ -528,49 +578,80 @@ function manualResult(e) {
 const signed = n => (n > 0 ? "+" : "") + fmt(n, 2);
 const tone = n => n > 0 ? "pos" : n < 0 ? "neg" : "";
 
+const MONTHS = ["январь", "февраль", "март", "апрель", "май", "июнь", "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь"];
+const monthName = m => MONTHS[+m.slice(5, 7) - 1] + " " + m.slice(0, 4);
+
+function yearTotals(journal, rows) {
+  const years = {};
+  journal.forEach(e => {
+    const y = years[e.date.slice(0, 4)] || (years[e.date.slice(0, 4)] = { bought: 0, sold: 0, result: 0, unknown: 0 });
+    const r = rows.get(e);
+    if (e.side === "Покупка") y.bought += e.usdt * e.price; else { y.sold += e.usdt * e.price; if (r.value === null) y.unknown++; }
+    y.result += r.value || 0;
+  });
+  return Object.entries(years).sort((a, b) => b[0].localeCompare(a[0]));
+}
 function viewJournal() {
   const j = progress.journal, calc = journalCalc(j);
-  const total = j.reduce((s, e) => s + (calc.rows.get(e).value || 0), 0);
-  const entries = j.length ? j.slice().reverse().map(e => {
+  const months = [...new Set(j.map(e => e.date.slice(0, 7)))].sort().reverse();
+  if (state.month && !months.includes(state.month)) state.month = "";
+  const shown = state.month ? j.filter(e => e.date.startsWith(state.month)) : j;
+  const total = shown.reduce((s, e) => s + (calc.rows.get(e).value || 0), 0);
+  const unknown = shown.filter(e => e.side === "Продажа" && calc.rows.get(e).value === null).length;
+  const edit = state.edit ? j.find(e => e.id === state.edit) : null;
+  const val = (v) => v === null || v === undefined ? "" : esc(String(v).replace(".", ","));
+  const entries = shown.length ? shown.slice().reverse().map(e => {
     const r = calc.rows.get(e);
     return `
     <div class="entry ${e.side === "Покупка" ? "is-buy" : "is-sell"}">
       <div class="meta">
         <b>${esc(e.side)} ${fmt(e.usdt, 2)} USDT по ${fmt(e.price, 2)}</b>
         <small>${esc(e.date)}${e.fee ? " · комиссия " + fmt(e.fee, 2) + " %" : ""}${e.bank ? " · " + esc(e.bank) : ""}${e.note ? " · " + esc(e.note) : ""}</small>
-        ${r.short ? `<small>Результат не посчитан: в журнале не хватает покупок на эту сумму.</small>` : ""}
+        ${r.short ? `<small class="warn">Результат не посчитан: до этой продажи не хватает покупок на ${fmt(r.missing, 2)} USDT. Имевшийся остаток (${fmt(e.usdt - r.missing, 2)} USDT) списан. Добавьте недостающую покупку или впишите результат вручную.</small>` : ""}
       </div>
       <div class="side">
         <span class="${tone(r.value)}">${r.value === null ? "—" : signed(r.value)}</span>
         ${r.value !== null ? `<small class="note">${r.manual ? "вручную" : "расчёт"}</small>` : ""}
+        <button class="linkbtn" data-act="edit" data-id="${esc(e.id)}">Изменить</button>
         ${state.confirm === "del-" + e.id
           ? `<button class="linkbtn" data-act="del-yes" data-id="${esc(e.id)}">Точно удалить?</button>`
           : `<button class="linkbtn" data-act="del" data-id="${esc(e.id)}">Удалить</button>`}
       </div>
     </div>`; }).join("") : `<p class="note">Записей пока нет. Добавьте первую сделку выше или загрузите сохранённый CSV.</p>`;
+  const x = edit || {};
   return `
     <section class="stackv">
       <h1>Журнал сделок</h1>
       <p class="lead">Результат продажи считается сам по ранним покупкам (FIFO) с учётом комиссий. Это учебный расчёт, а не налоговый. Записи хранятся только в этом браузере, поэтому скачивайте копию.</p>
     </section>
-    <div class="card">
+    <div class="card" id="j-form">
+      ${edit ? `<h2>Изменение записи</h2>` : ""}
       <div class="form-grid">
-        <div class="field"><label for="j-date">Дата</label><input id="j-date" type="date" value="${todayStr()}"></div>
-        <div class="field"><label for="j-side">Операция</label><select id="j-side"><option>Покупка</option><option>Продажа</option></select></div>
-        <div class="field"><label for="j-usdt">Сумма, USDT</label><input id="j-usdt" inputmode="decimal" placeholder="например, 50"></div>
-        <div class="field"><label for="j-price">Курс, ₽ за USDT</label><input id="j-price" inputmode="decimal" placeholder="например, 95,5"></div>
-        <div class="field"><label for="j-fee">Комиссия, %</label><input id="j-fee" inputmode="decimal" placeholder="0"></div>
-        <div class="field"><label for="j-bank">Банк</label><input id="j-bank" placeholder="например, Сбербанк"></div>
-        <div class="field wide"><label for="j-res">Результат вручную, ₽ (пусто: посчитать)</label><input id="j-res" inputmode="decimal" placeholder="например, 120 или -30"></div>
-        <div class="field wide"><label for="j-note">Заметка</label><input id="j-note" placeholder="контрагент, номер ордера, что пошло не так"></div>
+        <div class="field"><label for="j-date">Дата</label><input id="j-date" type="date" value="${edit ? esc(x.date) : todayStr()}"></div>
+        <div class="field"><label for="j-side">Операция</label><select id="j-side">${["Покупка", "Продажа"].map(s => `<option ${x.side === s ? "selected" : ""}>${s}</option>`).join("")}</select></div>
+        <div class="field"><label for="j-usdt">Сумма, USDT</label><input id="j-usdt" inputmode="decimal" placeholder="например, 50" value="${val(x.usdt)}"></div>
+        <div class="field"><label for="j-price">Курс, ₽ за USDT</label><input id="j-price" inputmode="decimal" placeholder="например, 95,5" value="${val(x.price)}"></div>
+        <div class="field"><label for="j-fee">Комиссия, %</label><input id="j-fee" inputmode="decimal" placeholder="0" value="${val(x.fee)}"></div>
+        <div class="field"><label for="j-bank">Банк</label><input id="j-bank" placeholder="например, Сбербанк" value="${esc(x.bank || "")}"></div>
+        <div class="field wide"><label for="j-res">Результат вручную, ₽ (пусто: посчитать)</label><input id="j-res" inputmode="decimal" placeholder="например, 120 или -30" value="${edit ? val(manualResult(edit)) : ""}"></div>
+        <div class="field wide"><label for="j-note">Заметка</label><input id="j-note" placeholder="контрагент, номер ордера, что пошло не так" value="${esc(x.note || "")}"></div>
       </div>
-      <div class="actions"><span class="note" id="j-msg" aria-live="polite">${esc(state.jmsg)}</span><button class="btn primary" data-act="jadd">Добавить запись</button></div>
+      <div class="actions"><span class="note" id="j-msg" aria-live="polite">${esc(state.jmsg)}</span>
+        ${edit ? `<button class="btn" data-act="edit-no">Отмена</button><button class="btn primary" data-act="jadd">Сохранить изменения</button>` : `<button class="btn primary" data-act="jadd">Добавить запись</button>`}</div>
     </div>
+    ${months.length ? `<div class="field"><label for="j-month">Период</label><select id="j-month"><option value="">Всё время</option>${months.map(m => `<option value="${esc(m)}" ${m === state.month ? "selected" : ""}>${esc(monthName(m))}</option>`).join("")}</select></div>` : ""}
     <div class="summary">
-      <div><small>Записей</small><b>${j.length}</b></div>
+      <div><small>Записей</small><b>${shown.length}</b></div>
       <div><small>Итог, ₽</small><b class="${tone(total)}">${signed(total)}</b></div>
       <div><small>Непроданный остаток, USDT</small><b>${fmt(calc.left, 2)}</b></div>
     </div>
+    ${unknown ? `<p class="notice">Продаж без результата: ${unknown}. Они не входят в итог.</p>` : ""}
+    ${j.length ? `<div class="card"><h2>Итоги по годам</h2>${yearTotals(j, calc.rows).map(([year, y]) => `<div class="year"><b>${esc(year)}</b>
+      <div class="mock-row"><span>Куплено на</span><b>${fmt(y.bought, 2)} ₽</b></div>
+      <div class="mock-row"><span>Продано на</span><b>${fmt(y.sold, 2)} ₽</b></div>
+      <div class="mock-row"><span>Результат</span><b class="${tone(y.result)}">${signed(y.result)} ₽</b></div>
+      ${y.unknown ? `<small class="note">Не учтено продаж без результата: ${y.unknown}.</small>` : ""}</div>`).join("")}
+      <p class="note">Суммы покупок и продаж указаны без комиссий. Это не налоговый расчёт.</p></div>` : ""}
     <div class="row">
       <button class="btn" data-act="csv" ${j.length ? "" : "disabled"}>Скачать CSV</button>
       <button class="btn" data-act="import">Загрузить CSV</button>
@@ -588,13 +669,14 @@ function journalCsv() {
   return [CSV_HEAD.map(h => '"' + h + '"').join(";")].concat(progress.journal.map(e =>
     [e.date, e.side, d(e.usdt), d(e.price), d(e.fee || 0), q(e.bank), d(manualResult(e)), q(e.note), d(calc.rows.get(e).auto)].join(";"))).join("\r\n");
 }
-function downloadCsv() {
-  const url = URL.createObjectURL(new Blob(["﻿" + journalCsv()], { type: "text/csv;charset=utf-8" }));
+function saveFile(text, name, type) {
+  const url = URL.createObjectURL(new Blob([text], { type: type + ";charset=utf-8" }));
   const a = document.createElement("a");
-  a.href = url; a.download = "p2p-journal-" + todayStr() + ".csv";
+  a.href = url; a.download = name;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+function downloadCsv() { saveFile("\ufeff" + journalCsv(), "p2p-journal-" + todayStr() + ".csv", "text/csv"); }
 function parseCsv(text) {
   text = text.replace(/^﻿/, "");
   const rows = []; let row = [], cell = "", quoted = false;
@@ -648,6 +730,13 @@ function importFile(file) {
   }).catch(() => { state.jmsg = "Не удалось прочитать файл."; render(); });
 }
 function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+function editEntry(id) {
+  state.edit = id; state.jmsg = ""; state.confirm = null;
+  app.innerHTML = ""; // форма заполняется выбранной записью
+  render();
+  document.getElementById("j-form").scrollIntoView({ block: "start" });
+  window.scrollBy(0, -70);
+}
 function addEntry() {
   const g = id => document.getElementById(id).value.trim();
   const fail = msg => { state.jmsg = msg; document.getElementById("j-msg").textContent = msg; };
@@ -657,9 +746,12 @@ function addEntry() {
   if (!(usdt > 0) || !(price > 0)) return fail("Введите сумму и курс больше нуля.");
   if (!(fee >= 0 && fee < 100)) return fail("Комиссия должна быть числом от 0 до 100.");
   if (Number.isNaN(result)) return fail("Результат должен быть числом. Можно оставить поле пустым.");
-  progress.journal.push({ id: newId(), date: g("j-date") || todayStr(), side: g("j-side"), usdt, price, fee, bank: g("j-bank"), result, note: g("j-note") });
+  const entry = { id: state.edit || newId(), date: g("j-date") || todayStr(), side: g("j-side"), usdt, price, fee, bank: g("j-bank"), result, note: g("j-note") };
+  const at = progress.journal.findIndex(x => x.id === state.edit);
+  if (at >= 0) progress.journal[at] = entry; else progress.journal.push(entry);
   saveProgress();
-  state.jmsg = "Запись добавлена.";
+  state.jmsg = at >= 0 ? "Запись изменена." : "Запись добавлена.";
+  state.edit = null;
   app.innerHTML = ""; // запись сохранена, форма должна очиститься
   render();
 }
@@ -669,16 +761,17 @@ function render() {
   setNav();
   // не теряем набранную, но ещё не добавленную запись журнала при перерисовке
   const draft = [...app.querySelectorAll(".form-grid [id]")].map(el => [el.id, el.value]);
-  app.innerHTML = { home: viewHome, lesson: viewLesson, glossary: viewGlossary, calc: viewCalc, journal: viewJournal, exam: viewExam, trainer: viewTrainer, look: viewLook }[state.view]();
+  app.innerHTML = { home: viewHome, lesson: viewLesson, glossary: viewGlossary, calc: viewCalc, journal: viewJournal, exam: viewExam, review: () => viewQuiz(state.reviewSrc, "review"), trainer: viewTrainer, look: viewLook }[state.view]();
   draft.forEach(([id, value]) => { const el = document.getElementById(id); if (el) el.value = value; });
   if (state.view === "calc") updateCalc();
 }
 
-function currentSource() { return state.view === "exam" ? EXAM : LESSONS[state.m]; }
+function currentSource() { return state.view === "review" ? state.reviewSrc : state.view === "exam" ? EXAM : LESSONS[state.m]; }
 function finishQuiz() {
   const src = currentSource(), q = state.quiz, total = src.quiz.length;
   const passed = q.score >= Math.ceil(total * (src.ratio || PASS_RATIO));
   q.done = true;
+  if (state.view === "review") return;
   const key = state.view === "exam" ? "exam" : null;
   const prev = key ? progress.exam : progress.mods[state.m];
   const rec = {
@@ -713,7 +806,9 @@ app.addEventListener("click", e => {
     case "answer": {
       const j = +t.dataset.j;
       state.quiz.answered = j;
-      if (j === src.quiz[state.quiz.i][2]) state.quiz.score++; else state.quiz.wrong.push({ i: state.quiz.i, j });
+      const right = j === src.quiz[state.quiz.i][2];
+      if (right) state.quiz.score++; else state.quiz.wrong.push({ i: state.quiz.i, j });
+      noteAnswer(src.quiz[state.quiz.i][0], right, state.view === "review");
       render(); break;
     }
     case "nextq": {
@@ -727,21 +822,46 @@ app.addEventListener("click", e => {
     case "style": setLook("style", t.dataset.v); break;
     case "mode": setLook("mode", t.dataset.v); break;
     case "reset-yes":
-      progress = { mods: {}, tasks: {}, journal: [], pos: {} }; saveProgress(); state.confirm = null; render(); break;
+      progress = { mods: {}, tasks: {}, journal: [], pos: {} }; saveProgress(); state.confirm = null; state.calc = null; render(); break;
     case "jadd": addEntry(); break;
     case "del": state.confirm = "del-" + t.dataset.id; render(); break;
     case "del-yes":
-      progress.journal = progress.journal.filter(x => x.id !== t.dataset.id); saveProgress(); state.confirm = null; render(); break;
+      progress.journal = progress.journal.filter(x => x.id !== t.dataset.id); saveProgress(); state.confirm = null;
+      if (state.edit === t.dataset.id) { state.edit = null; app.innerHTML = ""; }
+      render(); break;
     case "csv": downloadCsv(); break;
     case "import": document.getElementById("j-file").click(); break;
-    case "tstart": startTrainer(); break;
-    case "tanswer": answerTrainer(t.dataset.release === "1"); break;
+    case "tstart": startTrainer(t.dataset.deck); break;
+    case "tanswer": answerTrainer(t.dataset.yes === "1"); break;
     case "tnext": nextTrainer(); break;
+    case "tmenu": leaveTrainer(); break;
+    case "sstart": startStory(t.dataset.id); break;
+    case "schoose": chooseStory(t.dataset.next); break;
+    case "edit": editEntry(t.dataset.id); break;
+    case "edit-no": state.edit = null; state.jmsg = ""; app.innerHTML = ""; render(); break;
+    case "csave": saveCalc(); break;
+    case "cload": {
+      const c = progress.calcs.find(x => x.id === t.dataset.id);
+      state.calc = { ...c.values }; state.cmsg = ""; state.confirm = null; render(); window.scrollTo(0, 0); break;
+    }
+    case "cdel":
+      if (state.confirm === "calc-" + t.dataset.id) { progress.calcs = progress.calcs.filter(x => x.id !== t.dataset.id); saveProgress(); state.confirm = null; }
+      else state.confirm = "calc-" + t.dataset.id;
+      render(); break;
+    case "review": go("review"); break;
+    case "openp": progress.pos[+t.dataset.m] = +t.dataset.p; saveProgress(); go("lesson-" + t.dataset.m); break;
+    case "backup": downloadBackup(); break;
+    case "pickbackup": document.getElementById("b-file").click(); break;
+    case "restore": applyBackup(); break;
+    case "restore-no": state.backup = null; render(); break;
   }
 });
 
 app.addEventListener("change", e => {
   if (e.target.id === "j-file") { importFile(e.target.files[0]); return; }
+  if (e.target.id === "b-file") { importBackup(e.target.files[0]); return; }
+  if (e.target.id === "j-month") { state.month = e.target.value; render(); return; }
+  if (e.target.id === "t-timed") { progress.timer = e.target.checked; saveProgress(); return; }
   if (e.target.dataset && e.target.dataset.task !== undefined) {
     const i = +e.target.dataset.task, m = state.m;
     const arr = progress.tasks[m] || (progress.tasks[m] = []);
@@ -758,55 +878,11 @@ app.addEventListener("input", e => {
     render();
     const el = document.getElementById("gsearch");
     el.focus(); try { el.setSelectionRange(pos, pos); } catch (err) {}
-  } else if (e.target.closest(".calc-grid")) updateCalc();
+  } else if (e.target.id === "lsearch") {
+    state.search = e.target.value;
+    document.getElementById("lresults").innerHTML = searchResults();
+  } else if (e.target.dataset.calc) { calcValues()[e.target.dataset.calc] = e.target.value; updateCalc(); }
 });
-
-/* ---------------- Тренажёр сделки ---------------- */
-// release: true — крипту можно отпускать
-const CASES = [
-  { chat: "Оплатил, вот чек. Отпускай быстрее, очень спешу!", bank: "Поступлений нет", from: "—", release: false, why: "Чек и спешка ничего не доказывают. Пока денег нет в вашем банке, крипту не отпускают." },
-  { chat: "Перевёл всю сумму, проверьте.", bank: "Зачислено 9 500 ₽ из 9 500 ₽", from: "Совпадает с именем в ордере", release: true, why: "Деньги зачислены, сумма точная, отправитель совпадает с покупателем." },
-  { chat: "Платил с карты жены, это нормально.", bank: "Зачислено 9 500 ₽ из 9 500 ₽", from: "Другой человек", release: false, why: "Платёж третьего лица. Крипту не отпускать, открыть апелляцию, возврат делать через банк по согласованию с поддержкой." },
-  { chat: "Деньги ушли, придут через пару минут. Отпускай.", bank: "Перевод «в обработке»", from: "Совпадает с именем в ордере", release: false, why: "«В обработке» не значит «зачислено»." },
-  { chat: "Оплатил.", bank: "Зачислено 950 ₽ из 9 500 ₽", from: "Совпадает с именем в ордере", release: false, why: "Сумма меньше нужной. Всегда сверяйте все цифры." },
-  { chat: "Вам пришло SMS о зачислении, посмотрите.", bank: "В приложении банка поступлений нет, SMS с незнакомого номера", from: "—", release: false, why: "SMS и письма подделывают. Проверяйте только в приложении банка." },
-  { chat: "Служба поддержки: оплата подтверждена, отпустите актив. Пишем вам в Telegram.", bank: "Поступлений нет", from: "—", release: false, why: "Настоящая поддержка не просит отпускать крипту без денег и не пишет со стороны." },
-  { chat: "Всё отправил, жду.", bank: "Зачислено 47 500 ₽ из 47 500 ₽", from: "Совпадает с именем в ордере", release: true, why: "Все три проверки пройдены: деньги, сумма и отправитель." },
-  { chat: "Отправил, у меня мало времени, проверьте побыстрее.", bank: "Зачислено 19 000 ₽ из 19 000 ₽", from: "Совпадает с именем в ордере", release: true, why: "Спешка сама по себе не причина отказа. Деньги, сумма и отправитель проверены." },
-  { chat: "Готово. Это мой первый ордер, подскажите, всё ли дошло.", bank: "Зачислено 4 750 ₽ из 4 750 ₽", from: "Совпадает с именем в ордере", release: true, why: "Все три проверки пройдены." },
-  { chat: "Скинул с другого своего банка.", bank: "Зачислено 14 250 ₽ из 14 250 ₽", from: "Совпадает с именем в ордере", release: true, why: "Важно, что счёт принадлежит покупателю, деньги зачислены и сумма точная." },
-];
-function startTrainer() { state.trainer = { order: shuffle(CASES.map((_, i) => i)), i: 0, score: 0, answer: null }; render(); window.scrollTo(0, 0); }
-function answerTrainer(release) {
-  const t = state.trainer;
-  if (t.answer !== null) return;
-  t.answer = release;
-  if (release === CASES[t.order[t.i]].release) t.score++;
-  render();
-}
-function nextTrainer() {
-  const t = state.trainer;
-  t.i++; t.answer = null;
-  if (t.i === CASES.length) { progress.trainer = Math.max(progress.trainer || 0, t.score); saveProgress(); }
-  render(); window.scrollTo(0, 0);
-}
-function viewTrainer() {
-  const t = state.trainer;
-  const head = `<section class="stackv"><h1>Тренажёр сделки</h1><p class="lead">Вы продаёте USDT, покупатель нажал «Оплачено». Решите: отпускать крипту или нет.</p></section>`;
-  if (!t) return head + `<div class="card">${progress.trainer !== undefined ? `<p>Лучший результат: <b>${progress.trainer} из ${CASES.length}</b></p>` : ""}<button class="btn primary big-btn" data-act="tstart">Начать: ${CASES.length} ситуаций</button></div>`;
-  if (t.i === CASES.length) return head + `<div class="card"><div class="score">${t.score} / ${CASES.length}</div><p>${t.score === CASES.length ? "Без ошибок." : "Одна ошибка в реальной сделке может стоить всей суммы. Пройдите ещё раз."}</p><button class="btn primary big-btn" data-act="tstart">Ещё раз</button></div>`;
-  const c = CASES[t.order[t.i]], done = t.answer !== null, ok = done && t.answer === c.release;
-  return head + `<div class="card">
-    <div class="crumb"><span>Ситуация ${t.i + 1} из ${CASES.length}</span><span>Верно: ${t.score}</span></div>
-    <div class="mock">
-      <div class="bubble"><small>Сообщение в чате</small>${esc(c.chat)}</div>
-      <div class="mock-row"><span>Ваш банк</span><b>${esc(c.bank)}</b></div>
-      <div class="mock-row"><span>Отправитель</span><b>${esc(c.from)}</b></div>
-    </div>
-    ${done ? `<p class="verdict ${ok ? "good" : "bad"}">${ok ? "Верно." : "Неверно."} ${c.release ? "Можно отпускать." : "Не отпускать."}</p><p>${esc(c.why)}</p><button class="btn primary big-btn" data-act="tnext">${t.i < CASES.length - 1 ? "Дальше →" : "Результат"}</button>`
-      : `<div class="two"><button class="btn" data-act="tanswer" data-release="1">Отпустить</button><button class="btn" data-act="tanswer" data-release="0">Не отпускать</button></div>`}
-  </div>`;
-}
 
 /* ---------------- Оформление ---------------- */
 function viewLook() {
