@@ -746,7 +746,7 @@ function addEntry() {
   if (!(usdt > 0) || !(price > 0)) return fail("Введите сумму и курс больше нуля.");
   if (!(fee >= 0 && fee < 100)) return fail("Комиссия должна быть числом от 0 до 100.");
   if (Number.isNaN(result)) return fail("Результат должен быть числом. Можно оставить поле пустым.");
-  const entry = { id: state.edit || newId(), date: g("j-date") || todayStr(), side: g("j-side"), usdt, price, fee, bank: g("j-bank"), result, note: g("j-note") };
+  const entry = { id: state.edit || newId(), date: g("j-date") || (progress.journal.find(x => x.id === state.edit) || {}).date || todayStr(), side: g("j-side"), usdt, price, fee, bank: g("j-bank"), result, note: g("j-note") };
   const at = progress.journal.findIndex(x => x.id === state.edit);
   if (at >= 0) progress.journal[at] = entry; else progress.journal.push(entry);
   saveProgress();
